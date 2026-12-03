@@ -1,0 +1,22 @@
+<div class="card mb-4">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">Application Settings</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">Where each module keeps its settings, and which service answers for them.</p>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+    <div *ngFor="let a of areas" class="card mb-0 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 class="text-base font-semibold m-0">{{ a.title }}</h2>
+            <p-tag [value]="a.stateLabel" [severity]="severity(a.state)" styleClass="text-[10px]" />
+        </div>
+        <div class="text-xs text-surface-500 mb-2"><i class="pi pi-server mr-1"></i>{{ a.service }}</div>
+        <p class="text-sm text-surface-600 dark:text-surface-300 m-0 flex-1">{{ a.holds }}</p>
+        <div *ngIf="a.route" class="mt-4">
+            <p-button [label]="a.routeLabel ?? ''" icon="pi pi-arrow-right" iconPos="right" severity="secondary" [outlined]="true" size="small" [routerLink]="a.route" />
+        </div>
+    </div>
+</div>

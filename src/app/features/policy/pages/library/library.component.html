@@ -1,0 +1,308 @@
+<div class="card">
+    <div class="flex flex-wrap justify-between gap-4 mb-4">
+        <div class="flex-1 min-w-0">
+            <h1 class="text-2xl font-semibold mb-1">Library</h1>
+            <p class="text-surface-500 dark:text-surface-400 m-0 max-w-3xl">Every document with its stage and the next step; open one for its sections, clauses and compliance.</p>
+        </div>
+        <div class="flex items-start">
+            <p-button label="Upload document" icon="pi pi-upload" (onClick)="upload()" />
+        </div>
+    </div>
+
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">Published documents</div>
+            <div class="text-4xl font-bold text-green-500 mt-2">{{ kpis.published }}</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">Published clauses</div>
+            <div class="text-4xl font-bold mt-2">{{ kpis.clauses | number }}</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">In review</div>
+            <div class="text-4xl font-bold mt-2">{{ kpis.inReview }}</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">Review overdue</div>
+            <div class="text-4xl font-bold mt-2" [ngClass]="kpis.overdue ? 'text-red-500' : ''">{{ kpis.overdue }}</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">Review due in 90 days</div>
+            <div class="text-4xl font-bold text-orange-500 mt-2">{{ kpis.dueSoon }}</div>
+        </div>
+    </div>
+
+    <div class="flex gap-1 mb-4 border-b border-surface-200 dark:border-surface-700 overflow-x-auto" role="tablist">
+        <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="section === 'documents'"
+            (click)="section = 'documents'"
+            class="px-4 py-3 text-sm whitespace-nowrap bg-transparent border-0 border-b-2 cursor-pointer"
+            [ngClass]="section === 'documents' ? 'border-primary text-primary font-semibold' : 'border-transparent text-surface-600 dark:text-surface-300'"
+        >
+            Policies &amp; other documents
+        </button>
+        <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="section === 'regulations'"
+            (click)="section = 'regulations'"
+            class="px-4 py-3 text-sm whitespace-nowrap bg-transparent border-0 border-b-2 cursor-pointer"
+            [ngClass]="section === 'regulations' ? 'border-primary text-primary font-semibold' : 'border-transparent text-surface-600 dark:text-surface-300'"
+        >
+            Regulations ({{ regulations.length }})
+        </button>
+    </div>
+
+    @if (section === 'regulations') {
+        <ng-container *ngTemplateOutlet="regulationList"></ng-container>
+    } @else {
+        <div class="flex flex-wrap items-center gap-2 mb-3" aria-label="Stage">
+            <span class="text-sm text-surface-500 mr-1">Stage:</span>
+            @for (c of stageChips; track c.label) {
+                <p-button [label]="c.label + ' (' + stageCount(c.key) + ')'" size="small" [rounded]="true" [severity]="stage === c.key ? 'primary' : 'secondary'" [outlined]="stage !== c.key" (onClick)="pickStage(c.key)" />
+            }
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+            <p-selectbutton [options]="modeOptions" optionLabel="label" optionValue="value" [(ngModel)]="mode" [allowEmpty]="false" />
+            <p-iconfield iconPosition="left" class="min-w-72 flex-1 md:flex-none">
+                <p-inputicon styleClass="pi pi-search" />
+                <input pInputText type="text" [(ngModel)]="search" placeholder="Search title, code, owner or department" class="w-full" />
+            </p-iconfield>
+            <p-select [options]="types" [(ngModel)]="type" placeholder="All types" [showClear]="true" appendTo="body" styleClass="min-w-40" />
+            <p-select [options]="departments" [(ngModel)]="department" placeholder="All departments" [showClear]="true" appendTo="body" styleClass="min-w-48" />
+            <p-select [options]="statusOptions" optionLabel="label" optionValue="value" [(ngModel)]="status" appendTo="body" styleClass="min-w-40" />
+            @if (hasFilter) {
+                <p-button label="Clear" icon="pi pi-filter-slash" severity="secondary" [text]="true" (onClick)="clear()" />
+            }
+            <span class="ml-auto text-sm text-surface-500">{{ filtered.length }} document{{ filtered.length === 1 ? '' : 's' }}</span>
+        </div>
+
+        @if (loading) {
+            <div class="flex items-center justify-center gap-2 py-16 text-surface-500"><i class="pi pi-spin pi-spinner"></i>Loading the library…</div>
+        } @else if (failed) {
+            <div class="flex flex-col items-center text-center py-12 text-surface-500">
+                <i class="pi pi-exclamation-circle text-4xl text-surface-300 mb-3"></i>
+                <div class="font-semibold text-surface-700 dark:text-surface-200 mb-1">The library could not be loaded</div>
+                <div class="text-sm">Check that the policy service is running, then refresh this page.</div>
+            </div>
+        } @else if (!filtered.length) {
+            <div class="flex flex-col items-center text-center py-12 text-surface-500">
+                <i class="pi pi-book text-4xl text-surface-300 mb-3"></i>
+                <div class="font-semibold text-surface-700 dark:text-surface-200 mb-1">{{ documents.length ? 'No documents match' : 'The library is empty' }}</div>
+                <div class="text-sm">{{ documents.length ? 'Clear a filter to see more.' : 'Documents appear here once they are uploaded.' }}</div>
+            </div>
+        } @else if (mode === 'structure') {
+            <div class="hidden lg:grid grid-cols-12 gap-4 px-3 py-3 text-sm font-semibold border-b border-surface-200 dark:border-surface-700">
+                <span class="col-span-4">Department › Document › Section › Clause</span>
+                <span class="col-span-1 text-right">Clauses</span>
+                <span class="col-span-2">Stage</span>
+                <span class="col-span-2">Last check</span>
+                <span class="col-span-3 text-right">Next step</span>
+            </div>
+            @for (group of groups; track group.name) {
+                <div class="flex items-center gap-2 px-1 py-2 bg-surface-100 dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700">
+                    <p-button
+                        [icon]="closedDepartments.has(group.name) ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
+                        [text]="true"
+                        [rounded]="true"
+                        severity="secondary"
+                        size="small"
+                        [ariaLabel]="group.name"
+                        (onClick)="toggleDepartment(group.name)"
+                    />
+                    <i class="pi text-primary" [ngClass]="closedDepartments.has(group.name) ? 'pi-folder' : 'pi-folder-open'"></i>
+                    <span class="font-bold text-surface-900 dark:text-surface-0">{{ group.name }}</span>
+                    <span class="text-xs text-surface-500">{{ group.docs.length }} document{{ group.docs.length === 1 ? '' : 's' }} · {{ group.clauses | number }} clauses</span>
+                </div>
+                @if (!closedDepartments.has(group.name)) {
+                    @for (d of group.docs; track d.document_id) {
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-1 lg:gap-4 items-center pr-1 border-b border-surface-100 dark:border-surface-800">
+                            <div class="lg:col-span-4 relative flex items-start gap-1 min-w-0 py-2 pl-11">
+                                <!-- tree lines joining the document to its department -->
+                                <span class="absolute left-5 top-0 w-px bg-surface-300 dark:bg-surface-600" [ngClass]="$last && !openDocs.has(d.document_id) ? 'h-6' : 'h-full'"></span>
+                                <span class="absolute left-5 top-6 w-6 h-px bg-surface-300 dark:bg-surface-600"></span>
+                                <p-button [icon]="openDocs.has(d.document_id) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [text]="true" [rounded]="true" severity="secondary" size="small" ariaLabel="Show sections" (onClick)="toggleDoc(d)" />
+                                <i class="pi pi-file text-surface-400 mt-2 mr-1"></i>
+                                <div class="min-w-0">
+                                    <a class="font-semibold text-surface-900 dark:text-surface-0 hover:text-primary cursor-pointer" (click)="open(d)">{{ d.title || d.file_name }}</a>
+                                    <div class="text-xs text-surface-500 mt-0.5 flex flex-wrap gap-x-2">
+                                        <span class="font-mono">{{ d.code || 'Code not set' }}</span>
+                                        @if (d.version) {
+                                            <span>v{{ d.version }}</span>
+                                        }
+                                        @if (d.doc_type) {
+                                            <span>{{ d.doc_type }}</span>
+                                        }
+                                        @if (versionCount(d) > 1) {
+                                            <span>{{ versionCount(d) }} versions</span>
+                                        }
+                                        @if (d.visibility !== 'all') {
+                                            <span class="inline-flex items-center gap-1"><i class="pi pi-lock text-xs"></i>{{ visibilityLabel(d.visibility) }}</span>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="lg:col-span-1 lg:text-right pl-11 lg:pl-0">{{ d.clause_count ?? '—' }}<span class="lg:hidden text-surface-500"> clauses</span></span>
+                            <span class="lg:col-span-2 flex flex-wrap items-center gap-2 pl-11 lg:pl-0">
+                                @if (stageFor(d); as st) {
+                                    <p-tag [value]="stageLabel(st)" [severity]="stageTone(st)" />
+                                } @else {
+                                    <p-tag [value]="statusLabel(d.status)" [severity]="statusTone(d.status)" />
+                                }
+                                @if (overdue(d)) {
+                                    <span class="text-xs text-red-500 font-medium">Review overdue</span>
+                                }
+                            </span>
+                            <span class="lg:col-span-2 text-sm text-surface-600 dark:text-surface-300 pl-11 lg:pl-0">
+                                @if (lastCheck(d); as lc) {
+                                    <div>{{ lc.at | date: 'dd MMM yyyy' }}</div>
+                                    <div class="text-xs text-surface-500 truncate" [title]="lc.title">{{ lc.kind === 'policy' ? 'Policy check' : lc.title }}</div>
+                                } @else {
+                                    <span class="text-surface-400">—</span>
+                                }
+                            </span>
+                            <span class="lg:col-span-3 lg:text-right pl-9 lg:pl-0">
+                                @if (next(d); as n) {
+                                    <p-button [label]="n.label" icon="pi pi-arrow-right" iconPos="right" size="small" [text]="true" (onClick)="go(n)" />
+                                }
+                            </span>
+                        </div>
+                        @if (openDocs.has(d.document_id)) {
+                            <div class="relative pl-16 pr-2">
+                                @if (!$last) {
+                                    <span class="absolute left-5 inset-y-0 w-px bg-surface-300 dark:bg-surface-600"></span>
+                                }
+                                <div class="pl-3 py-1 border-l-2 border-primary">
+                                    @if (trees[d.document_id] === 'loading') {
+                                        <div class="text-sm text-surface-500 py-2"><i class="pi pi-spin pi-spinner mr-2"></i>Loading sections…</div>
+                                    } @else {
+                                        <ng-container *ngTemplateOutlet="nodes; context: { $implicit: tree(d.document_id) }"></ng-container>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                }
+            }
+        } @else {
+            <p-table [value]="filtered" dataKey="document_id" [rowHover]="true" [paginator]="filtered.length > 10" [rows]="10" [rowsPerPageOptions]="[10, 25, 50]">
+                <ng-template #header>
+                    <tr>
+                        <th pSortableColumn="title">Document <p-sortIcon field="title" /></th>
+                        <th pSortableColumn="doc_type">Type <p-sortIcon field="doc_type" /></th>
+                        <th pSortableColumn="department">Department <p-sortIcon field="department" /></th>
+                        <th pSortableColumn="owner">Owner <p-sortIcon field="owner" /></th>
+                        <th pSortableColumn="version">Version <p-sortIcon field="version" /></th>
+                        <th pSortableColumn="clause_count" class="text-right">Clauses <p-sortIcon field="clause_count" /></th>
+                        <th pSortableColumn="review_date">Next review <p-sortIcon field="review_date" /></th>
+                        <th>Stage</th>
+                        <th>Last check</th>
+                        <th class="text-right">Next step</th>
+                    </tr>
+                </ng-template>
+                <ng-template #body let-d>
+                    <tr>
+                        <td>
+                            <a class="font-semibold text-surface-900 dark:text-surface-0 hover:text-primary cursor-pointer" (click)="open(d)">{{ d.title || d.file_name }}</a>
+                            <div class="text-xs text-surface-500 font-mono mt-0.5">{{ d.code || 'Code not set' }}</div>
+                        </td>
+                        <td>{{ d.doc_type || '—' }}</td>
+                        <td>{{ d.department || '—' }}</td>
+                        <td>{{ d.owner || '—' }}</td>
+                        <td class="font-mono">{{ d.version ? 'v' + d.version : '—' }}</td>
+                        <td class="text-right">{{ d.clause_count ?? '—' }}</td>
+                        <td [ngClass]="overdue(d) ? 'text-red-500 font-medium' : ''">{{ d.review_date ? (d.review_date | date: 'dd MMM yyyy') : '—' }}</td>
+                        <td class="whitespace-nowrap">
+                            @if (stageFor(d); as st) {
+                                <p-tag [value]="stageLabel(st)" [severity]="stageTone(st)" />
+                            } @else {
+                                <p-tag [value]="statusLabel(d.status)" [severity]="statusTone(d.status)" />
+                            }
+                        </td>
+                        <td class="text-sm">
+                            @if (lastCheck(d); as lc) {
+                                {{ lc.at | date: 'dd MMM yyyy' }}
+                            } @else {
+                                —
+                            }
+                        </td>
+                        <td class="text-right whitespace-nowrap">
+                            @if (next(d); as n) {
+                                <p-button [label]="n.label" size="small" [text]="true" (onClick)="go(n)" />
+                            }
+                        </td>
+                    </tr>
+                </ng-template>
+            </p-table>
+        }
+    }
+</div>
+
+<ng-template #regulationList>
+    @if (!regulations.length) {
+        <div class="flex flex-col items-center text-center py-12 text-surface-500">
+            <i class="pi pi-verified text-4xl text-surface-300 mb-3"></i>
+            <div class="font-semibold text-surface-700 dark:text-surface-200 mb-1">No regulation checked yet</div>
+            <div class="text-sm">Start one from Checks › New check.</div>
+        </div>
+    } @else {
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm min-w-[40rem]">
+                <thead>
+                    <tr class="text-left text-surface-500 border-b border-surface-200 dark:border-surface-700">
+                        <th class="p-3 font-semibold">Regulation</th>
+                        <th class="p-3 font-semibold">Regulator</th>
+                        <th class="p-3 font-semibold">Last checked</th>
+                        <th class="p-3 font-semibold text-right">To fix</th>
+                        <th class="p-3 font-semibold text-right">Next step</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (r of regulations; track r.check_id) {
+                        <tr class="border-b border-surface-100 dark:border-surface-800">
+                            <td class="p-3">
+                                <a class="font-semibold text-surface-900 dark:text-surface-0 hover:text-primary cursor-pointer" (click)="openRegulation(r)">{{ r.title }}</a>
+                                @if ((r.versions?.length ?? 1) > 1) {
+                                    <div class="text-xs text-surface-500">{{ r.versions?.length }} versions</div>
+                                }
+                            </td>
+                            <td class="p-3">{{ r.regulator }}</td>
+                            <td class="p-3">{{ r.finished_at ? (r.finished_at | date: 'dd MMM yyyy') : r.status === 'running' || r.status === 'queued' ? 'Running' : '—' }}</td>
+                            <td class="p-3 text-right">{{ r.counts.to_fix }}{{ r.counts.p1 ? ' · ' + r.counts.p1 + ' P1' : '' }}</td>
+                            <td class="p-3 text-right"><p-button [label]="r.counts.to_fix ? 'Review findings' : 'Open'" size="small" [text]="true" icon="pi pi-arrow-right" iconPos="right" (onClick)="openRegulation(r)" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</ng-template>
+
+<ng-template #nodes let-list>
+    @for (c of list; track c.clause_id) {
+        <div class="flex items-center gap-1 py-1 text-sm border-b border-surface-100 dark:border-surface-800">
+            @if (c.children.length || c.plain_text) {
+                <p-button [icon]="openClauses.has(c.clause_id) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [text]="true" [rounded]="true" severity="secondary" size="small" ariaLabel="Show clause" (onClick)="toggleClause(c.clause_id)" />
+            } @else {
+                <span class="w-8 shrink-0"></span>
+            }
+            <span class="flex-1 font-medium text-surface-900 dark:text-surface-0">{{ c.heading || 'Text before the first heading' }}</span>
+            @if (below(c)) {
+                <span class="text-xs text-surface-500 whitespace-nowrap">{{ below(c) }} below</span>
+            }
+        </div>
+        @if (openClauses.has(c.clause_id)) {
+            @if (c.plain_text) {
+                <div class="ml-9 my-2 text-sm leading-relaxed whitespace-pre-line text-surface-700 dark:text-surface-200">{{ c.plain_text }}</div>
+            }
+            @if (c.children.length) {
+                <div class="ml-4 pl-3 border-l border-surface-200 dark:border-surface-700">
+                    <ng-container *ngTemplateOutlet="nodes; context: { $implicit: c.children }"></ng-container>
+                </div>
+            }
+        }
+    }
+</ng-template>

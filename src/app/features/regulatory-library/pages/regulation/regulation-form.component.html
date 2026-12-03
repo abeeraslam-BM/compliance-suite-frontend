@@ -1,0 +1,214 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">Add regulation</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">Put a regulation in the library by hand: type its details in, or let the API read a PDF or Word file. Either way it is filed in the folder you choose and shown like any crawled record.</p>
+        </div>
+        <p-button label="Back to the library" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" routerLink="/regulatory/library" />
+    </div>
+
+    <div *ngIf="catalogueError()" class="p-4 mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">
+        <i class="pi pi-exclamation-triangle mr-2"></i>Could not load the regulators and folders: {{ catalogueError() }}.
+        <p-button label="Try again" [text]="true" size="small" (onClick)="loadCatalogue()" />
+    </div>
+
+    <!-- Folder cascade, shared by both tabs -->
+    <ng-template #folderCascade>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+                <label class="block text-sm font-medium mb-2">Country</label>
+                <p-select
+                    [options]="countries()"
+                    optionLabel="title"
+                    optionValue="compliancecategory_id"
+                    [ngModel]="countryId()"
+                    (ngModelChange)="onCountryChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    placeholder="Choose a country"
+                    [showClear]="true"
+                    [filter]="true"
+                    styleClass="w-full"
+                    [loading]="loadingCatalogue()"
+                    appendTo="body"
+                />
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-2">Regulator folder</label>
+                <p-select
+                    [options]="regulatorFolders()"
+                    optionLabel="title"
+                    optionValue="compliancecategory_id"
+                    [ngModel]="regulatorFolderId()"
+                    (ngModelChange)="onRegulatorFolderChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    placeholder="Choose a regulator"
+                    [showClear]="true"
+                    [filter]="true"
+                    styleClass="w-full"
+                    [disabled]="countryId() == null"
+                    [loading]="loadingFolders() && regulatorFolderId() == null"
+                    appendTo="body"
+                />
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-2">Category</label>
+                <p-select
+                    [options]="folderCategories()"
+                    optionLabel="title"
+                    optionValue="compliancecategory_id"
+                    [ngModel]="folderCategoryId()"
+                    (ngModelChange)="onFolderCategoryChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    placeholder="Choose a category"
+                    [showClear]="true"
+                    [filter]="true"
+                    styleClass="w-full"
+                    [disabled]="regulatorFolderId() == null || !folderCategories().length"
+                    [loading]="loadingFolders() && regulatorFolderId() != null"
+                    appendTo="body"
+                />
+            </div>
+        </div>
+        <p class="text-xs text-surface-500 mt-2 mb-0">
+            <ng-container *ngIf="folderId() != null; else noFolder"
+                >Filed under <span class="font-medium">{{ folderPath() }}</span> (folder {{ folderId() }}).</ng-container
+            >
+            <ng-template #noFolder>Optional. Without a folder the record is listed under its regulator only.</ng-template>
+        </p>
+    </ng-template>
+
+    <p-tabs value="type">
+        <p-tablist>
+            <p-tab value="type"><i class="pi pi-pencil mr-2"></i>Type in</p-tab>
+            <p-tab value="upload"><i class="pi pi-upload mr-2"></i>Upload file</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+            <!-- Type in -->
+            <p-tabpanel value="type">
+                <form [formGroup]="typeForm" (ngSubmit)="submitTyped()" novalidate>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium mb-2">Title <span class="text-red-500">*</span></label>
+                            <input pInputText type="text" formControlName="title" class="w-full" placeholder="Full title of the regulation" maxlength="1000" />
+                            <small *ngIf="typeForm.controls.title.touched && typeForm.controls.title.invalid" class="text-red-500">A title is required.</small>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Regulator <span class="text-red-500">*</span></label>
+                            <p-select [options]="regulatorOptions()" formControlName="regulator" [editable]="true" placeholder="Pick a regulator or type a new name" styleClass="w-full" [loading]="loadingCatalogue()" appendTo="body" />
+                            <small *ngIf="typeForm.controls.regulator.touched && typeForm.controls.regulator.invalid" class="text-red-500">A regulator is required.</small>
+                            <small *ngIf="!(typeForm.controls.regulator.touched && typeForm.controls.regulator.invalid)" class="text-surface-500">The API stores the name in upper case.</small>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Status</label>
+                            <p-select [options]="statusOptions" formControlName="status" styleClass="w-full" appendTo="body" />
+                        </div>
+
+                        <div class="md:col-span-2 p-3 rounded-lg border border-surface-200 dark:border-surface-700">
+                            <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Folder in the library</div>
+                            <ng-container *ngTemplateOutlet="folderCascade"></ng-container>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Category (free text)</label>
+                            <input pInputText type="text" formControlName="category" class="w-full" placeholder="As the regulator calls it, e.g. Circulars" maxlength="500" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Reference number</label>
+                            <input pInputText type="text" formControlName="reference_no" class="w-full" placeholder="e.g. 179/MFC" maxlength="200" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Department</label>
+                            <input pInputText type="text" formControlName="department" class="w-full" maxlength="500" />
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Published date</label>
+                                <p-datepicker formControlName="published_date" dateFormat="dd M yy" [showIcon]="true" [showButtonBar]="true" styleClass="w-full" inputStyleClass="w-full" appendTo="body" placeholder="Pick a date" />
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium mb-2">Year</label>
+                                <p-inputnumber formControlName="year" [useGrouping]="false" [min]="1900" [max]="2100" styleClass="w-full" inputStyleClass="w-full" placeholder="e.g. 2026" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Document URL</label>
+                            <input pInputText type="url" formControlName="document_url" class="w-full" placeholder="https://" maxlength="2000" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Listing page URL</label>
+                            <input pInputText type="url" formControlName="source_page_url" class="w-full" placeholder="https:// (defaults to the document URL)" maxlength="2000" />
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium mb-2">Document text</label>
+                            <textarea pTextarea formControlName="document_text" rows="10" class="w-full" placeholder="Paste the text of the regulation. It is kept with the record and shown in the Document tab when there is no HTML."></textarea>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium mb-2">Document HTML <span class="text-surface-500 font-normal">(optional)</span></label>
+                            <textarea pTextarea formControlName="document_html" rows="6" class="w-full font-mono text-xs" placeholder="Shown in the Document tab in place of the plain text."></textarea>
+                        </div>
+                    </div>
+
+                    <div *ngIf="duplicate() as d" class="mt-4 p-3 rounded-lg border border-yellow-200 bg-yellow-50 text-yellow-800 text-sm">
+                        <i class="pi pi-exclamation-circle mr-2"></i>{{ d.message }}
+                        <a [routerLink]="['/regulatory/library', d.id]" class="ml-2 underline font-medium">Open record {{ d.id }}</a>
+                    </div>
+
+                    <div class="flex items-center gap-2 mt-5">
+                        <p-button type="submit" label="Add regulation" icon="pi pi-plus" [loading]="saving()" />
+                        <p-button type="button" label="Clear" severity="secondary" [text]="true" (onClick)="clearTyped()" [disabled]="saving()" />
+                    </div>
+                </form>
+            </p-tabpanel>
+
+            <!-- Upload file -->
+            <p-tabpanel value="upload">
+                <form [formGroup]="uploadForm" (ngSubmit)="submitUpload()" novalidate>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium mb-2">File <span class="text-red-500">*</span></label>
+                            <div class="flex flex-wrap items-center gap-3 p-4 rounded-lg border border-dashed border-surface-300 dark:border-surface-600">
+                                <input #fileInput type="file" class="hidden" [accept]="accept" (change)="onFileChosen($event)" />
+                                <p-button type="button" label="Choose file" icon="pi pi-folder-open" severity="secondary" [outlined]="true" (onClick)="fileInput.click()" [disabled]="uploading()" />
+                                <ng-container *ngIf="file() as f; else noFile">
+                                    <span class="text-sm"
+                                        ><i class="pi pi-file mr-1 text-surface-500"></i>{{ f.name }} <span class="text-surface-500">({{ fmtMb(f.size) }} MB)</span></span
+                                    >
+                                    <p-button type="button" icon="pi pi-times" [text]="true" size="small" severity="secondary" (onClick)="clearFile()" [disabled]="uploading()" pTooltip="Remove" />
+                                </ng-container>
+                                <ng-template #noFile
+                                    ><span class="text-sm text-surface-500">PDF or Word (.pdf, .docx, .doc), up to {{ maxUploadMb }} MB. The API reads the text and takes the title and dates from it.</span></ng-template
+                                >
+                            </div>
+                            <small *ngIf="fileError()" class="text-red-500">{{ fileError() }}</small>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Regulator <span class="text-red-500">*</span></label>
+                            <p-select [options]="regulatorOptions()" formControlName="regulator" [editable]="true" placeholder="Pick a regulator or type a new name" styleClass="w-full" [loading]="loadingCatalogue()" appendTo="body" />
+                            <small *ngIf="uploadForm.controls.regulator.touched && uploadForm.controls.regulator.invalid" class="text-red-500">A regulator is required.</small>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-2">Document URL</label>
+                            <input pInputText type="url" formControlName="document_url" class="w-full" placeholder="https:// where this file came from (optional)" maxlength="2000" />
+                        </div>
+
+                        <div class="md:col-span-2 p-3 rounded-lg border border-surface-200 dark:border-surface-700">
+                            <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Folder in the library</div>
+                            <ng-container *ngTemplateOutlet="folderCascade"></ng-container>
+                        </div>
+                    </div>
+
+                    <div *ngIf="uploading()" class="mt-4 p-3 rounded-lg bg-surface-50 dark:bg-surface-800 text-sm text-surface-600 dark:text-surface-300">
+                        <i class="pi pi-spin pi-spinner mr-2"></i>Reading the document. A long PDF can take a minute; keep this page open.
+                    </div>
+                    <div *ngIf="uploadError()" class="mt-4 p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm"><i class="pi pi-exclamation-triangle mr-2"></i>{{ uploadError() }}</div>
+
+                    <div class="flex items-center gap-2 mt-5">
+                        <p-button type="submit" label="Upload and store" icon="pi pi-upload" [loading]="uploading()" [disabled]="!file()" />
+                    </div>
+                </form>
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
+</div>

@@ -1,0 +1,480 @@
+@if (loading && !finding) {
+    <div class="card flex items-center justify-center gap-2 py-16 text-surface-500"><i class="pi pi-spin pi-spinner"></i>Loading…</div>
+}
+@if (finding; as f) {
+    <app-pc-article-drawer #article [checkId]="f.check.check_id" />
+    <div class="card max-w-5xl">
+        <!-- Top line -->
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-5">
+            <div class="flex items-center gap-2 flex-wrap">
+                <p-button icon="pi pi-arrow-left" [text]="true" [rounded]="true" severity="secondary" size="small" ariaLabel="Back" (onClick)="back()" />
+                <p-tag [value]="f.priority ?? '–'" [severity]="priorityTone(f.priority)" [pTooltip]="f.priority_reason ?? ''" />
+                <p-tag [value]="kindText[f.kind]" [severity]="kindTone[f.kind]" />
+                @if (f.severity) {
+                    <span class="text-sm text-surface-600 dark:text-surface-300" [pTooltip]="f.severity_reason ?? ''">{{ f.severity }}</span>
+                }
+                <span class="text-sm text-surface-500">· {{ f.check.title }}</span>
+            </div>
+            <div class="text-sm text-right">
+                <div>
+                    <span class="text-surface-500">Owner:</span> <span class="font-semibold">{{ f.owner ?? 'Not assigned' }}</span>
+                    @if (!f.owner_assigned && f.owner) {
+                        <span class="text-surface-500"> (proposed)</span>
+                    }
+                </div>
+                <div class="mt-1">
+                    <span class="text-surface-500">Due:</span> {{ f.due_date ? (f.due_date | date: 'd MMM y') : 'No date' }}
+                    @if (f.regulation_due_date && f.regulation_due_date !== f.due_date) {
+                        <div class="text-orange-500 text-xs mt-1"><i class="pi pi-exclamation-triangle text-xs mr-1"></i>Regulation says {{ f.regulation_due_date | date: 'd MMM y' }}, please review</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (f.decision; as d) {
+            <div
+                class="p-3 rounded-lg border text-sm mb-4 flex items-start justify-between gap-3"
+                [ngClass]="d.kind === 'override' ? 'border-surface-300 bg-surface-50 dark:bg-surface-800' : 'border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20'"
+            >
+                <div>
+                    <i class="pi mr-1" [ngClass]="d.kind === 'override' ? 'pi-times-circle' : 'pi-check-circle text-green-600'"></i>
+                    <b>{{ d.kind === 'accept' ? 'Fix accepted' : d.kind === 'edit' ? 'Own text saved' : 'Overridden' }}</b>
+                    by {{ d.by }} on {{ d.at | date: 'd MMM y, HH:mm' }}
+                    @if (d.result.pick_label) {
+                        · {{ d.result.pick_label }}
+                    }
+                    @if (d.result.note) {
+                        <div class="text-surface-600 dark:text-surface-300 mt-1">"{{ d.result.note }}"</div>
+                    }
+                    @if (d.kind === 'edit' && d.result.text) {
+                        <div class="mt-2 whitespace-pre-line text-surface-900 dark:text-surface-0">{{ d.result.text }}</div>
+                    }
+                </div>
+                <p-button label="Undo" icon="pi pi-undo" [text]="true" size="small" [loading]="saving" (onClick)="undo()" />
+            </div>
+        }
+
+        @if (f.moved; as m) {
+            <div class="p-3 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-sm mb-4 flex items-start justify-between gap-3">
+                <div>
+                    <i class="pi pi-directions mr-1 text-blue-600"></i><b>Moved</b> to {{ placeLabel(m.place) }} by {{ m.by }} on {{ m.at | date: 'd MMM y, HH:mm' }}
+                    <div class="text-surface-600 dark:text-surface-300 mt-1">The suggested text below was written for the first place: check it fits here before using it.</div>
+                </div>
+                <p-button label="Move back" icon="pi pi-undo" [text]="true" size="small" [loading]="saving" (onClick)="moveBack()" />
+            </div>
+        }
+
+        @if (f.scope_note) {
+            <div class="p-3 rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-sm mb-4">
+                <i class="pi pi-info-circle mr-1"></i><b>Might be out of scope.</b> {{ f.scope_note }} It stays a gap because none of the policies you checked cover it; another policy may.
+            </div>
+        }
+
+        @for (n of f.manual_notes ?? []; track n.reference_id) {
+            <div
+                class="p-3 rounded-lg border text-sm mb-4 flex flex-wrap items-start justify-between gap-3"
+                [ngClass]="n.uploaded ? 'border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800' : 'border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20'"
+            >
+                <div class="flex-1 min-w-60">
+                    <i class="pi mr-1" [ngClass]="n.uploaded ? 'pi-check-circle text-green-600' : 'pi-file text-blue-600'"></i>
+                    @if (n.uploaded && n.recheck) {
+                        <b>Checked again against the {{ n.title }}:</b> {{ verdictText(n.recheck.now) }}.
+                        @if (n.recheck.reason) {
+                            <div class="text-surface-600 dark:text-surface-300 mt-1">{{ n.recheck.reason }}</div>
+                        }
+                        <div class="text-xs text-surface-500 mt-1">This finding stays as it was; use the decision buttons below if the document covers it.</div>
+                    } @else if (n.uploaded) {
+                        <b>The {{ n.title }} has been uploaded.</b> This obligation is being checked against it again.
+                    } @else {
+                        <b>Still a gap, but see the {{ n.title }}.</b> {{ n.note }}
+                        <div class="text-xs text-surface-500 mt-1">
+                            Referred to by {{ n.referred_by }}
+                            @if (n.about) {
+                                for {{ n.about }}
+                            }
+                            .
+                        </div>
+                    }
+                </div>
+                @if (!n.uploaded && n.upload) {
+                    <p-button label="Upload manual" icon="pi pi-upload" size="small" [outlined]="true" (onClick)="uploadManual(n)" />
+                }
+            </div>
+        }
+
+        @if (f.part && f.parent_finding_id) {
+            <div class="p-3 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-sm mb-4 flex items-center justify-between gap-3">
+                <div>
+                    <i class="pi pi-link mr-1 text-blue-600"></i><b>{{ partTitle[f.part] }}</b> for another fix of this obligation.
+                </div>
+                <p-button label="Open the fix" icon="pi pi-arrow-right" [text]="true" size="small" (onClick)="openParent()" />
+            </div>
+        }
+
+        <!-- 1. Regulation says -->
+        <div class="mb-5">
+            <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Regulation says</div>
+            @for (r of f.requirements; track r.requirement_id) {
+                <div class="p-4 rounded-lg bg-surface-50 dark:bg-surface-800 mb-2">
+                    <div class="text-surface-900 dark:text-surface-0">"{{ r.quote || r.text }}"</div>
+                    @if (r.reference) {
+                        <a class="text-xs text-primary cursor-pointer hover:underline inline-block mt-1" (click)="article.show(r.reference, r.quote)"><i class="pi pi-book text-xs mr-1"></i>{{ r.reference }}</a>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- 2. Policy says now -->
+        <div class="mb-5">
+            <div class="flex justify-between items-baseline mb-2">
+                <span class="text-xs uppercase tracking-wide text-surface-500">Policy says now</span>
+                <span class="text-xs text-surface-500"
+                    >{{ f.where.document }}
+                    @if (f.where.section) {
+                        · {{ f.where.section }}
+                    }
+                </span>
+            </div>
+            <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                @if (isGap) {
+                    @if (policyQuotes.length) {
+                        <!-- partly met somewhere: show where, instead of "not found" -->
+                        <div class="text-sm text-surface-600 dark:text-surface-300 mb-2">Partly in the policies, not fully:</div>
+                        @for (q of policyQuotes; track $index) {
+                            <div class="mb-2 pl-3 border-l-2 border-orange-300">
+                                <div class="text-xs text-surface-500">
+                                    {{ q.document }}
+                                    @if (q.section) {
+                                        · {{ q.section }}
+                                    }
+                                </div>
+                                <div class="italic">"{{ q.quote }}"</div>
+                            </div>
+                        }
+                    } @else {
+                        <span class="text-surface-500 italic">Not found in any policy.</span>
+                    }
+                    <div class="mt-2">
+                        <a class="text-sm text-primary cursor-pointer hover:underline" (click)="rechecking = true"><i class="pi pi-search text-xs mr-1"></i>Check against other clauses…</a>
+                    </div>
+                } @else {
+                    <span class="whitespace-pre-line">{{ f.current_text }}</span>
+                }
+            </div>
+        </div>
+
+        <!-- 3. Suggested text -->
+        <div class="mb-5">
+            <div class="flex items-baseline gap-2 mb-2">
+                <span class="text-xs uppercase tracking-wide text-surface-500">Suggested text</span>
+                <!-- B23/B30: users are told the text was drafted by AI -->
+                <span class="text-xs text-surface-500" title="Drafted by an AI model from the regulation and your policies. A person reviews it before it is applied."><i class="pi pi-sparkles text-xs mr-1"></i>AI-drafted · review before use</span>
+            </div>
+            <div class="p-4 rounded-lg border-2" [ngClass]="manual ? 'border-orange-300 dark:border-orange-700' : 'border-green-300 dark:border-green-700'">
+                @if (manual && !f.suggested_text) {
+                    <span class="text-orange-600 dark:text-orange-300"><i class="pi pi-pencil mr-1"></i>No suggestion: please write the text.</span>
+                } @else if (diff.length) {
+                    @if (manual) {
+                        <div class="text-orange-600 dark:text-orange-300 text-sm mb-2"><i class="pi pi-exclamation-triangle mr-1"></i>Draft, not verified: the check still finds something missing. Read it before using it.</div>
+                    }
+                    @for (d of diff; track $index) {
+                        @if (d.change === 'same') {
+                            <span class="whitespace-pre-line">{{ d.text }}</span>
+                        }
+                        @if (d.change === 'added') {
+                            <span class="whitespace-pre-line bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 rounded px-0.5">{{ d.text }}</span>
+                        }
+                        @if (d.change === 'removed') {
+                            <span class="whitespace-pre-line line-through text-red-500">{{ d.text }}</span>
+                        }
+                    }
+                } @else {
+                    @if (manual) {
+                        <div class="text-orange-600 dark:text-orange-300 text-sm mb-2"><i class="pi pi-exclamation-triangle mr-1"></i>Draft, not verified: the check still finds something missing. Read it before using it.</div>
+                    }
+                    <span class="bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 rounded px-0.5 whitespace-pre-line">{{ f.suggested_text }}</span>
+                }
+            </div>
+            @if (f.actor_note) {
+                <div class="text-xs text-surface-500 mt-2"><i class="pi pi-info-circle text-xs mr-1"></i>{{ f.actor_note }}</div>
+            }
+        </div>
+
+        <!-- Where to add it (D82): one place, chosen here; previews open in place -->
+        @if (oneplace && f.where_options.length > 1) {
+            <div class="mb-5">
+                <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Where to add it</div>
+                <div class="flex flex-col gap-2">
+                    @for (o of f.where_options; track o.location_id) {
+                        <div class="p-3 rounded-lg border" [ngClass]="chosen === o.location_id ? 'border-primary' : 'border-surface-200 dark:border-surface-700'">
+                            <div class="flex items-start gap-3">
+                                <p-radiobutton name="where" [value]="o.location_id" [(ngModel)]="chosen" [inputId]="'wh-' + o.location_id" />
+                                <label [for]="'wh-' + o.location_id" class="flex-1 cursor-pointer">
+                                    @if (o.new_document) {
+                                        <div class="font-semibold text-sm">Could also be a new {{ o.new_document.doc_type }}: {{ o.new_document.title }}</div>
+                                        @if (o.new_document.why) {
+                                            <div class="text-xs text-surface-500 mt-0.5">{{ o.new_document.why }}</div>
+                                        }
+                                    } @else {
+                                        <div class="font-semibold text-sm">
+                                            {{ o.document }}
+                                            @if (o.section) {
+                                                · {{ o.section }}
+                                            }
+                                        </div>
+                                        <div class="text-xs text-surface-500">{{ o.change }}</div>
+                                    }
+                                    <div class="flex flex-wrap gap-1 mt-1">
+                                        @if (o.this) {
+                                            <p-tag value="suggested" severity="success" />
+                                        }
+                                        @if (o.location_id === current && !o.this) {
+                                            <p-tag value="moved here" severity="info" />
+                                        }
+                                        @if (o.for) {
+                                            <p-tag [value]="'for ' + o.for.join(', ') + ' only'" severity="secondary" />
+                                        }
+                                    </div>
+                                </label>
+                                @if (o.preview) {
+                                    <p-button [label]="previews.has(o.location_id) ? 'Hide' : 'Preview'" [text]="true" size="small" (onClick)="togglePreview(o)" />
+                                }
+                            </div>
+                            @if (previews.has(o.location_id) && o.preview; as pv) {
+                                <div class="mt-2 ml-8 p-3 rounded bg-surface-50 dark:bg-surface-800 text-sm">
+                                    @if (pv.path) {
+                                        <div class="text-xs text-surface-500 mb-1">{{ pv.path }}</div>
+                                    }
+                                    <div class="whitespace-pre-line text-surface-700 dark:text-surface-200">{{ pv.text }}</div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+                @if (chosen !== null && chosen !== current) {
+                    <div class="flex items-center gap-3 mt-2">
+                        <p-button label="Move this fix here" icon="pi pi-directions" size="small" [loading]="saving" (onClick)="move()" />
+                        <span class="text-xs text-surface-500">The suggested text stays as written; check it fits the new place.</span>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Apply to (D50): conflicts are fixed at every place -->
+        @if (!oneplace && f.places.length > 1) {
+            <div class="mb-5">
+                <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Apply to</div>
+                <div class="flex flex-col gap-2">
+                    @for (p of f.places; track p.finding_id) {
+                        <div class="flex items-start gap-3 p-3 rounded-lg border border-surface-200 dark:border-surface-700">
+                            <p-checkbox [binary]="true" [ngModel]="ticked.has(p.finding_id)" (ngModelChange)="toggle(p, $event)" [inputId]="'pl-' + p.finding_id" />
+                            <label [for]="'pl-' + p.finding_id" class="flex-1 cursor-pointer">
+                                <div class="font-semibold text-sm">
+                                    {{ p.document }}
+                                    @if (p.section) {
+                                        · {{ p.section }}
+                                    }
+                                </div>
+                                <div class="text-xs text-surface-500">
+                                    {{ p.change }}
+                                    @if (p.this) {
+                                        · this one
+                                    }
+                                </div>
+                            </label>
+                            @if (previewOf(p); as o) {
+                                @if (o.preview) {
+                                    <p-button [label]="previews.has(o.location_id) ? 'Hide' : 'Preview'" [text]="true" size="small" (onClick)="togglePreview(o)" />
+                                }
+                            }
+                        </div>
+                        @if (previewOf(p); as o) {
+                            @if (previews.has(o.location_id) && o.preview; as pv) {
+                                <div class="mt-2 ml-8 p-3 rounded bg-surface-50 dark:bg-surface-800 text-sm">
+                                    @if (pv.path) {
+                                        <div class="text-xs text-surface-500 mb-1">{{ pv.path }}</div>
+                                    }
+                                    <div class="whitespace-pre-line text-surface-700 dark:text-surface-200">{{ pv.text }}</div>
+                                </div>
+                            }
+                        }
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- Show more -->
+        <div class="mb-5">
+            <a class="text-sm text-primary cursor-pointer select-none" (click)="more = !more">
+                <i class="pi text-xs mr-1" [ngClass]="more ? 'pi-chevron-down' : 'pi-chevron-right'"></i>{{ more ? 'Show less' : 'Show more' }} (why, evidence, what we checked, history)
+            </a>
+            @if (more) {
+                <div class="mt-3 flex flex-col gap-4 text-sm">
+                    @if (f.reason) {
+                        <div>
+                            <div class="font-semibold mb-1">Why</div>
+                            <div class="text-surface-600 dark:text-surface-300">{{ f.reason }}</div>
+                        </div>
+                    }
+                    @if (f.if_not_addressed) {
+                        <div>
+                            <div class="font-semibold mb-1">If not fixed</div>
+                            <div class="text-surface-600 dark:text-surface-300">{{ f.if_not_addressed }}</div>
+                        </div>
+                    }
+                    @if (f.if_applied) {
+                        <div>
+                            <div class="font-semibold mb-1">If applied</div>
+                            <div class="text-surface-600 dark:text-surface-300">{{ f.if_applied }}</div>
+                        </div>
+                    }
+                    <div>
+                        <div class="font-semibold mb-1">Confidence</div>
+                        <div class="text-surface-600 dark:text-surface-300">Finding: {{ f.confidence ?? '–' }} · Place: {{ f.place_confidence ?? '–' }}</div>
+                    </div>
+                    @if (f.evidence.length) {
+                        <div>
+                            <div class="font-semibold mb-1">Evidence</div>
+                            @for (e of f.evidence; track $index) {
+                                <div class="mb-2">
+                                    <span class="text-xs uppercase text-surface-500">{{ evidenceLabel(e.kind) }}</span>
+                                    @if (e.document) {
+                                        <span class="text-xs text-surface-500">
+                                            · {{ e.document }}
+                                            @if (e.section) {
+                                                · {{ e.section }}
+                                            }
+                                        </span>
+                                    }
+                                    @if (e.reference && !e.document) {
+                                        <span class="text-xs text-surface-500"> · {{ e.reference }}</span>
+                                    }
+                                    @if (e.quote) {
+                                        <div class="italic text-surface-600 dark:text-surface-300 border-l-2 border-surface-300 pl-2 mt-1">"{{ e.quote }}"</div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (f.history.length) {
+                        <div>
+                            <div class="font-semibold mb-1">History</div>
+                            @for (h of f.history; track $index) {
+                                <div class="text-surface-600 dark:text-surface-300">{{ h.at | date: 'd MMM y, HH:mm' }} · {{ h.kind }} by {{ h.by }}</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Actions -->
+        <div class="flex justify-between items-center pt-4 border-t border-surface-200 dark:border-surface-700">
+            <p-button icon="pi pi-ellipsis-h" severity="secondary" [text]="true" ariaLabel="More actions" (onClick)="actions.toggle($event)" />
+            <p-menu #actions [model]="menu" [popup]="true" appendTo="body" />
+            @if (finding) {
+                <app-pc-recheck-dialog [findingId]="finding.finding_id" [(visible)]="rechecking" (decided)="afterRecheck()" />
+            }
+
+            <p-dialog header="Your text" [(visible)]="editing" [modal]="true" [style]="{ width: '48rem' }" appendTo="body">
+                <textarea pTextarea [(ngModel)]="editText" rows="10" class="w-full"></textarea>
+                <div class="text-xs text-surface-500 mt-2">Saved as your decision; the suggested text stays in the history.</div>
+                <ng-template #footer>
+                    <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="editing = false" />
+                    <p-button label="Save" icon="pi pi-check" [loading]="saving" [disabled]="!editText.trim()" (onClick)="saveEdit()" />
+                </ng-template>
+            </p-dialog>
+
+            <p-dialog header="I disagree" [(visible)]="overriding" [modal]="true" [style]="{ width: '32rem' }" appendTo="body">
+                <div class="flex flex-col gap-3">
+                    @for (o of options.picks; track o.value) {
+                        <label class="flex items-center gap-2 cursor-pointer"> <p-radiobutton name="pick" [value]="o.value" [(ngModel)]="pick" />{{ o.label }} </label>
+                    }
+                    <textarea pTextarea [(ngModel)]="note" rows="3" class="w-full" [placeholder]="options.reason_required ? 'Reason' : 'Note (optional)'"></textarea>
+                </div>
+                <ng-template #footer>
+                    <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="overriding = false" />
+                    <p-button label="Save" icon="pi pi-check" [loading]="saving" [disabled]="!canOverride" (onClick)="saveOverride()" />
+                </ng-template>
+            </p-dialog>
+            <div class="flex gap-2">
+                @if (error) {
+                    <span class="text-red-500 text-sm self-center">{{ error }}</span>
+                }
+                <p-button [label]="manual && !f.suggested_text ? 'Write text' : 'Edit'" icon="pi pi-pencil" [severity]="manual ? 'primary' : 'secondary'" [outlined]="!manual" [disabled]="saving" (onClick)="startEdit(null)" />
+                @if (retire) {
+                    <p-button label="Keep it" icon="pi pi-check" severity="secondary" [outlined]="true" [loading]="saving" (onClick)="keep()" />
+                    <p-button label="Remove clause" icon="pi pi-trash" severity="danger" [loading]="saving" (onClick)="accept()" />
+                } @else if (!manual) {
+                    <p-button [label]="ticked.size > 1 ? 'Accept fix (' + ticked.size + ' places)' : 'Accept fix'" icon="pi pi-check" [loading]="saving" (onClick)="accept()" />
+                }
+            </div>
+        </div>
+
+        <!-- D125: the procedure steps for this fix (or the policy rule above it), decided on their own -->
+        @if (f.already; as a) {
+            <div class="mt-6 p-4 rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 text-sm">
+                <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">{{ partTitle[a.part] }}</div>
+                <i class="pi pi-check-circle text-green-600 mr-1"></i>Already in place: <b>{{ a.where }}</b>
+                <div class="italic mt-1">"{{ a.quote }}"</div>
+            </div>
+        }
+        @for (g of f.linked ?? []; track g.finding_id) {
+            <div class="mt-6 pt-4 border-t-2 border-dashed border-surface-200 dark:border-surface-700">
+                <div class="flex flex-wrap justify-between items-baseline gap-2 mb-2">
+                    <span class="text-xs uppercase tracking-wide text-surface-500">{{ partTitle[g.part] }}</span>
+                    <span class="text-xs text-surface-500">
+                        Owner: {{ g.owner ?? 'Not assigned' }}
+                        @if (!g.owner_assigned && g.owner) {
+                            (proposed)
+                        }
+                    </span>
+                </div>
+                <div class="text-sm mb-2">
+                    @if (g.new_document; as n) {
+                        <i class="pi pi-file-plus mr-1"></i><b>New {{ n.doc_type }}: {{ n.title }}</b>
+                        @if (n.purpose) {
+                            <div class="text-surface-500 mt-1">{{ n.purpose }}</div>
+                        }
+                    } @else {
+                        <i class="pi pi-map-marker mr-1"></i><b>{{ g.where.document }}</b>
+                        @if (g.where.section) {
+                            · {{ g.where.section }}
+                        }
+                        <span class="text-surface-500">({{ g.where.change }})</span>
+                    }
+                </div>
+                @if (g.current_text) {
+                    <div class="p-3 rounded-lg border border-surface-200 dark:border-surface-700 text-sm mb-2">
+                        <div class="text-xs text-surface-500 mb-1">Says now</div>
+                        <span class="whitespace-pre-line">{{ g.current_text }}</span>
+                    </div>
+                }
+                <div class="p-4 rounded-lg border-2" [ngClass]="g.suggestion_status === 'manual_needed' ? 'border-orange-300 dark:border-orange-700' : 'border-green-300 dark:border-green-700'">
+                    @if (g.suggestion_status === 'manual_needed') {
+                        <div class="text-orange-600 dark:text-orange-300 text-sm mb-2"><i class="pi pi-exclamation-triangle mr-1"></i>Draft, not verified: read it before using it.</div>
+                    }
+                    <span class="whitespace-pre-line">{{ linkedText(g) }}</span>
+                </div>
+                <div class="flex flex-wrap justify-between items-center gap-2 mt-3">
+                    @if (g.decision; as d) {
+                        <span class="text-sm">
+                            <i class="pi mr-1" [ngClass]="d.kind === 'override' ? 'pi-times-circle' : 'pi-check-circle text-green-600'"></i>
+                            {{ d.kind === 'accept' ? 'Accepted' : d.kind === 'edit' ? 'Own text saved' : 'Overridden' }} by {{ d.by }}
+                            <p-button label="Undo" icon="pi pi-undo" [text]="true" size="small" [loading]="saving" (onClick)="undoLinked(g)" />
+                        </span>
+                    } @else {
+                        <span></span>
+                    }
+                    <div class="flex gap-2">
+                        <p-button label="Disagree" icon="pi pi-times" severity="secondary" [text]="true" [disabled]="saving" (onClick)="startOverride(g)" />
+                        <p-button label="Edit" icon="pi pi-pencil" severity="secondary" [outlined]="true" [disabled]="saving" (onClick)="startEdit(g)" />
+                        @if (g.suggestion_status !== 'manual_needed' && !g.decision) {
+                            <p-button label="Accept" icon="pi pi-check" [loading]="saving" (onClick)="acceptLinked(g)" />
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

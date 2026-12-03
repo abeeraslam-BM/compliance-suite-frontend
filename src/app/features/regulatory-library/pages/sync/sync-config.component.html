@@ -1,0 +1,209 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">Crawler Settings</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">Choose which country and regulators this library follows, and run or schedule the sync from the regulatory crawler.</p>
+        </div>
+        <div class="flex gap-2">
+            <p-button label="Open review queue" icon="pi pi-inbox" severity="secondary" [outlined]="true" routerLink="/regulatory/updates" />
+            <p-button label="Sync now" icon="pi pi-sync" (onClick)="syncNow()" [loading]="syncing()" [disabled]="!tickedCount() || anyRunning()" [pTooltip]="anyRunning() ? 'A sync is already running' : ''" />
+        </div>
+    </div>
+
+    <!-- 1. connection -->
+    <section class="rounded-lg border border-surface-200 dark:border-surface-700 p-4 mb-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-base font-semibold m-0">1. Connection</h2>
+                <p class="text-sm text-surface-500 mt-1 mb-2">Set per deployment in the server configuration (proxy or nginx), not editable here.</p>
+                <div class="text-sm flex flex-wrap gap-x-6 gap-y-1">
+                    <span
+                        >Endpoint: <code class="text-xs bg-surface-100 dark:bg-surface-800 px-1 rounded">{{ endpoint }}</code> (proxied to the crawler API)</span
+                    >
+                    <span>Language: EN</span>
+                    <span>API key: none (identity headers sent per request)</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <p-tag *ngIf="!connection()" value="Not tested this session" severity="secondary" icon="pi pi-minus-circle" />
+                <p-tag *ngIf="connection() as c" [value]="c.ok ? 'Connected' : 'Not reachable'" [severity]="c.ok ? 'success' : 'danger'" [icon]="c.ok ? 'pi pi-check-circle' : 'pi pi-times-circle'" [pTooltip]="c.message + ' · ' + fmtDateTime(c.at)" />
+                <p-button label="Test connection" icon="pi pi-link" severity="secondary" [outlined]="true" (onClick)="testConnection()" [loading]="testing()" />
+            </div>
+        </div>
+        <div *ngIf="connection() as c" class="text-xs mt-2" [ngClass]="c.ok ? 'text-green-700' : 'text-red-700'">{{ c.message }} · tested {{ fmtDateTime(c.at) }}</div>
+    </section>
+
+    <!-- 2. catalogue -->
+    <section class="rounded-lg border border-surface-200 dark:border-surface-700 p-4 mb-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-base font-semibold m-0">2. Catalogue</h2>
+                <p class="text-sm text-surface-500 mt-1 mb-2">The crawler's countries and regulators. Refresh when the crawler team adds a regulator.</p>
+                <div class="text-sm" *ngIf="catalogueLoadedAt()">Last refreshed {{ fmtDateTime(catalogueLoadedAt()) }} · {{ countries().length }} countries · {{ totalRegulators() }} regulators</div>
+                <div *ngIf="catalogueError()" class="text-sm text-red-700"><i class="pi pi-exclamation-triangle mr-1"></i>{{ catalogueError() }}</div>
+            </div>
+            <p-button label="Refresh catalogue from crawler" icon="pi pi-cloud-download" severity="secondary" [outlined]="true" (onClick)="loadCatalogue()" [loading]="loadingCatalogue()" />
+        </div>
+    </section>
+
+    <!-- 3. scope -->
+    <section class="rounded-lg border border-surface-200 dark:border-surface-700 p-4 mb-4">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+                <h2 class="text-base font-semibold m-0">3. Scope</h2>
+                <p class="text-sm text-surface-500 mt-1 mb-0">One country per client. The sync only requests regulations for the ticked regulators.</p>
+            </div>
+            <p-tag [value]="tickedCount() + ' regulator(s) · ' + fmtNumber(tickedRegulations()) + ' regulations'" severity="success" icon="pi pi-database" />
+        </div>
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-12 lg:col-span-5">
+                <label class="block text-sm font-medium mb-2">Country library</label>
+                <p-select [options]="countryOptions()" optionLabel="label" optionValue="value" [(ngModel)]="country" (onChange)="onCountryChange()" placeholder="Choose a country" styleClass="w-full" [filter]="true" />
+                <p class="text-xs text-surface-500 mt-2 mb-0">The country and regulator folders are those the crawler already holds; a new client sees them filled after the first sync is reviewed.</p>
+            </div>
+            <div class="col-span-12 lg:col-span-7">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-sm font-medium">Regulators</label>
+                    <div class="flex gap-1" *ngIf="rows().length">
+                        <p-button label="All active" size="small" [text]="true" (onClick)="tickAll(true)" />
+                        <p-button label="None" size="small" [text]="true" severity="secondary" (onClick)="tickAll(false)" />
+                    </div>
+                </div>
+                <div *ngIf="!country" class="text-sm text-surface-400 p-4 rounded-lg border border-dashed border-surface-200 dark:border-surface-700 text-center">Choose a country to list its regulators.</div>
+                <div *ngIf="country && !rows().length && !loadingCatalogue()" class="text-sm text-surface-400 p-4 rounded-lg border border-dashed border-surface-200 dark:border-surface-700 text-center">
+                    No regulator folders under this country yet.
+                </div>
+                <div class="space-y-2">
+                    <div *ngFor="let r of rows()" class="flex items-center gap-3 p-3 rounded-lg bg-surface-50 dark:bg-surface-800" [class.opacity-60]="r.status !== 'active'">
+                        <p-checkbox [binary]="true" [ngModel]="isTicked(r)" (ngModelChange)="toggle(r, $event)" [disabled]="r.status === 'blocked'" />
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm truncate">{{ r.display }}</div>
+                            <div class="text-[11px] text-surface-500 flex flex-wrap gap-2">
+                                <p-tag
+                                    *ngIf="r.status !== 'active'"
+                                    [value]="r.status"
+                                    [severity]="regulatorStatusSeverity(r.status)"
+                                    styleClass="text-[10px]"
+                                    [pTooltip]="r.status === 'unwired' ? 'Configured but no monitoring job yet' : r.status === 'blocked' ? 'Host blocked automated access; never retried' : 'Not in the crawler registry'"
+                                />
+                                <span *ngIf="r.jobState?.state === 'running'" class="text-sky-600"><i class="pi pi-spin pi-spinner text-[10px] mr-1"></i>running since {{ fmtDateTime(r.jobState?.started_at) }}</span>
+                            </div>
+                        </div>
+                        <div class="text-xs text-surface-500 whitespace-nowrap text-right">
+                            <div>{{ r.lastRun ? fmtDateTime(r.lastRun.finished_at) : 'never synced' }}</div>
+                            <div>
+                                <span *ngIf="loadingRows() && r.regulations == null" class="pi pi-spin pi-spinner text-[10px]"></span><span *ngIf="r.regulations != null">{{ fmtNumber(r.regulations) }} regulations</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. schedule -->
+    <section class="rounded-lg border border-surface-200 dark:border-surface-700 p-4 mb-4">
+        <h2 class="text-base font-semibold m-0">4. Schedule</h2>
+        <p class="text-sm text-surface-500 mt-1 mb-3">
+            Stored for later: the preference below is kept with these settings, while the runs the crawler actually schedules come from its own configuration (shown underneath). Manual syncs are always available from here and from the review queue.
+        </p>
+        <div class="flex flex-wrap items-end gap-3">
+            <div>
+                <label class="block text-sm font-medium mb-2">Automatic sync</label>
+                <p-select [options]="modeOptions" optionLabel="label" optionValue="value" [(ngModel)]="schedule.mode" (onChange)="scheduleChanged()" styleClass="w-56" />
+            </div>
+            <div *ngIf="schedule.mode !== 'manual'">
+                <label class="block text-sm font-medium mb-2">Time</label>
+                <input type="time" class="p-inputtext p-component" [(ngModel)]="schedule.time" (ngModelChange)="scheduleChanged()" />
+            </div>
+            <div *ngIf="schedule.mode === 'weekly'">
+                <label class="block text-sm font-medium mb-2">Day</label>
+                <p-select [options]="weekdayOptions" optionLabel="label" optionValue="value" [(ngModel)]="schedule.weekday" (onChange)="scheduleChanged()" styleClass="w-44" />
+            </div>
+        </div>
+
+        <div *ngIf="jobsForScope().length" class="mt-4">
+            <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Crawler's own schedule for the ticked regulators ({{ schedulerTimezone() }})</div>
+            <p-table [value]="jobsForScope()" styleClass="p-datatable-sm" responsiveLayout="scroll">
+                <ng-template pTemplate="header">
+                    <tr>
+                        <th>Job</th>
+                        <th>Enabled</th>
+                        <th>Schedule</th>
+                        <th>Next run</th>
+                        <th>Last run</th>
+                    </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-j>
+                    <tr>
+                        <td class="text-xs font-mono">{{ j.job }}</td>
+                        <td><p-tag [value]="j.enabled ? 'on' : 'off'" [severity]="j.enabled ? 'success' : 'secondary'" styleClass="text-[10px]" /></td>
+                        <td class="text-xs">{{ scheduleText(j) }}</td>
+                        <td class="text-xs">{{ fmtDateTime(j.next_run) }}</td>
+                        <td class="text-xs">{{ j.last_run ? fmtDateTime(j.last_run.finished_at) + ' · ' + j.last_run.state : '—' }}</td>
+                    </tr>
+                </ng-template>
+            </p-table>
+        </div>
+    </section>
+
+    <!-- save bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-surface-50 dark:bg-surface-800 mb-6 text-sm">
+        <span class="text-surface-500">
+            <ng-container *ngIf="savedAt()"
+                >Last saved {{ fmtDateTime(savedAt()) }} · scope: {{ country || '—' }}<span *ngIf="tickedCount()"> · {{ tickedCount() }} regulator(s)</span></ng-container
+            >
+            <ng-container *ngIf="!savedAt()">Not saved yet</ng-container>
+            <span *ngIf="dirty()" class="text-orange-600 ml-2">unsaved changes</span>
+        </span>
+        <div class="flex gap-2">
+            <p-button label="Discard changes" severity="secondary" [text]="true" (onClick)="discard()" [disabled]="!dirty()" />
+            <p-button label="Save settings" icon="pi pi-save" (onClick)="save()" [disabled]="!dirty()" />
+        </div>
+    </div>
+
+    <!-- history -->
+    <section>
+        <div class="flex items-center justify-between mb-2">
+            <h2 class="text-base font-semibold m-0">Sync history</h2>
+            <p-button icon="pi pi-refresh" [text]="true" [rounded]="true" severity="secondary" (onClick)="loadHistory()" [loading]="loadingHistory()" />
+        </div>
+        <p-table [value]="history()" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll" [paginator]="history().length > 10" [rows]="10">
+            <ng-template pTemplate="header">
+                <tr>
+                    <th>Started</th>
+                    <th>Duration</th>
+                    <th>Scope</th>
+                    <th>Trigger</th>
+                    <th>Status</th>
+                    <th class="text-right">Changes</th>
+                    <th class="text-right">New</th>
+                    <th class="text-right">Amended</th>
+                    <th class="text-right">Withdrawn</th>
+                    <th>Alert</th>
+                    <th></th>
+                </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-run>
+                <tr>
+                    <td class="text-xs whitespace-nowrap">{{ fmtDateTime(run.started_at) }}</td>
+                    <td class="text-xs">{{ fmtDuration(run.seconds) }}</td>
+                    <td class="text-xs">{{ runScope(run) }}</td>
+                    <td><p-tag value="Manual / scheduled" severity="secondary" styleClass="text-[10px]" pTooltip="The API does not record who started a run" /></td>
+                    <td><p-tag [value]="runStateLabel(run.state)" [severity]="runStateSeverity(run.state)" styleClass="text-[10px]" [pTooltip]="run.error ?? ''" /></td>
+                    <td class="text-xs text-right">{{ scanned(run) == null ? '—' : fmtNumber(scanned(run)) }}</td>
+                    <td class="text-xs text-right">{{ run.changes ? fmtNumber(run.changes.new.total) : '—' }}</td>
+                    <td class="text-xs text-right">{{ run.changes ? fmtNumber(run.changes.modified.total) : '—' }}</td>
+                    <td class="text-xs text-right">{{ run.changes ? fmtNumber(run.changes.deleted.total) : '—' }}</td>
+                    <td><p-tag *ngIf="run.alert_level !== 'none'" [value]="run.alert_level" [severity]="alertSeverity(run.alert_level)" styleClass="text-[10px]" [pTooltip]="run.alerts.length ? run.alerts[0].message : ''" /></td>
+                    <td class="text-right"><a [routerLink]="['/regulatory/updates']" class="text-xs text-primary" *ngIf="scanned(run)">Review</a></td>
+                </tr>
+            </ng-template>
+            <ng-template pTemplate="emptymessage">
+                <tr>
+                    <td colspan="11" class="text-center text-surface-400 text-sm py-6">No sync has run yet.</td>
+                </tr>
+            </ng-template>
+        </p-table>
+    </section>
+</div>

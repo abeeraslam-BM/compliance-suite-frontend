@@ -1,0 +1,245 @@
+<div class="flex flex-col gap-4">
+    <div class="card mb-0">
+        <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
+            <div class="flex-1 min-w-0">
+                <h1 class="text-2xl font-semibold mb-1">Upload a policy or procedure</h1>
+                <p class="text-surface-500 dark:text-surface-400 m-0 max-w-3xl">The system reads the document and splits it into clauses. Nothing is published until you confirm.</p>
+            </div>
+            @if (step > 1 || uploading || alreadyStored) {
+                <p-button label="Cancel" icon="pi pi-times" severity="secondary" [outlined]="true" (onClick)="reset()" />
+            }
+        </div>
+
+        <div class="mb-5 pb-5 border-b border-surface-200 dark:border-surface-700">
+            <app-stage-bar [stage]="step < 4 ? 'add' : 'check'" />
+        </div>
+        <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Stage 1 · Add</div>
+        <div class="flex items-center gap-2">
+            @for (label of steps; track label; let i = $index; let last = $last) {
+                <div class="flex items-center gap-2 shrink-0">
+                    <span
+                        class="w-8 h-8 rounded-full inline-flex items-center justify-center text-sm font-semibold"
+                        [ngClass]="{
+                            'bg-green-500 text-white': step > i + 1,
+                            'bg-primary text-primary-contrast': step === i + 1,
+                            'border border-surface-300 dark:border-surface-600 text-surface-500': step < i + 1
+                        }"
+                    >
+                        @if (step > i + 1) {
+                            <i class="pi pi-check text-sm"></i>
+                        } @else {
+                            {{ i + 1 }}
+                        }
+                    </span>
+                    <span class="text-sm hidden md:inline" [ngClass]="step === i + 1 ? 'font-semibold text-surface-900 dark:text-surface-0' : 'text-surface-500'">{{ label }}</span>
+                </div>
+                @if (!last) {
+                    <div class="flex-1 h-px min-w-4" [ngClass]="step > i + 1 ? 'bg-green-500' : 'bg-surface-200 dark:bg-surface-700'"></div>
+                }
+            }
+        </div>
+    </div>
+
+    @if (prefill && step < 4) {
+        <p-message severity="info" icon="pi pi-link" styleClass="w-full">
+            <span
+                >Uploading <b>{{ prefill.title }}</b>
+                @if (prefill.by) {
+                    , which <b>{{ prefill.by }}</b> refers to for details
+                }
+                . Its type is set to <b>{{ prefill.type }}</b
+                >; once it is published, the gaps that pointed to it are checked again.</span
+            >
+        </p-message>
+    }
+
+    @if (step === 1 && !uploading && !alreadyStored) {
+        <div class="card mb-0">
+            <div
+                class="w-full py-12 px-6 flex flex-col items-center justify-center text-center border-2 border-dashed rounded-lg transition-colors"
+                [ngClass]="dragOver ? 'border-primary bg-primary-50 dark:bg-primary-900/20' : 'border-surface-300 dark:border-surface-600'"
+                (dragover)="onDragOver($event, true)"
+                (dragleave)="onDragOver($event, false)"
+                (drop)="onDrop($event)"
+            >
+                <i class="pi pi-cloud-upload text-4xl text-surface-400 mb-3"></i>
+                <span class="font-semibold text-xl text-surface-900 dark:text-surface-0 mb-1">Drop a Word or PDF file here</span>
+                <span class="text-sm text-surface-500 mb-4">Approved, final versions only. The original file is kept unchanged.</span>
+                <input #fileInput type="file" accept=".docx,.doc,.pdf" class="hidden" (change)="onFileSelected($event)" />
+                <p-button label="Browse files" icon="pi pi-folder-open" (onClick)="fileInput.click()" />
+            </div>
+        </div>
+    }
+
+    @if (uploading) {
+        <div class="card mb-0">
+            <div class="flex flex-col items-center text-center py-10">
+                <i class="pi pi-spin pi-spinner text-3xl text-primary mb-4"></i>
+                <div class="text-xl font-semibold text-surface-900 dark:text-surface-0">Reading {{ file?.name }}</div>
+                <div class="text-sm text-surface-500 mt-1">{{ fileSize }} · Scanned or very long files can take several minutes.</div>
+            </div>
+        </div>
+    }
+
+    @if (alreadyStored; as stored) {
+        <div class="card mb-0">
+            <p-message severity="info" icon="pi pi-info-circle" styleClass="mb-4">
+                @if (stored.document.status === 'draft') {
+                    <span
+                        >This file was uploaded before and is waiting for review as <b>{{ stored.document.title }}</b> ({{ stored.clause_count }} clauses). Continue that review, or process the file again to rebuild its clauses.</span
+                    >
+                } @else {
+                    <span
+                        >This file is already in the library as <b>{{ stored.document.title }}</b>
+                        @if (stored.document.version) {
+                            v{{ stored.document.version }}
+                        }
+                        . Open it, or process it again: its clauses are rebuilt and it goes back to review, so it will need publishing again.</span
+                    >
+                }
+            </p-message>
+            @if (processError) {
+                <p-message severity="error" [text]="processError" styleClass="mb-4 w-full" />
+            }
+            <div class="flex flex-wrap gap-2">
+                @if (stored.document.status === 'draft') {
+                    <p-button label="Continue review" icon="pi pi-pencil" (onClick)="continueStored()" />
+                } @else {
+                    <p-button label="Open document" icon="pi pi-book" (onClick)="openDocument(stored.document.document_id)" />
+                }
+                <p-button label="Process again" icon="pi pi-refresh" severity="secondary" [outlined]="true" pTooltip="Its clauses and review decisions are replaced." tooltipPosition="top" (onClick)="reprocess()" />
+            </div>
+        </div>
+    }
+
+    @if (step === 2 && details && detail) {
+        <div class="card mb-0">
+            <div class="mb-4">
+                <div class="text-lg font-semibold text-surface-900 dark:text-surface-0">Confirm document details</div>
+                <div class="text-sm text-surface-500">Fields marked <i class="pi pi-sparkles text-primary text-xs"></i> were read from the document. Correct anything that is wrong.</div>
+            </div>
+
+            @if (existingVersion; as existing) {
+                <p-message severity="info" styleClass="mb-4" icon="pi pi-history">
+                    <span
+                        ><b>{{ existing.code }}</b> already exists as v{{ existing.version }}. Publishing makes this <b>v{{ details.version }}</b> the current version and keeps v{{ existing.version }} in its history.</span
+                    >
+                </p-message>
+            }
+
+            @if (detail.check?.instruction_like?.length) {
+                <p-message severity="warn" styleClass="mb-4 w-full" icon="pi pi-shield">
+                    <div>
+                        <div class="font-medium">{{ detail.check!.instruction_like!.length }} passage{{ detail.check!.instruction_like!.length === 1 ? '' : 's' }} in this file read like instructions to an AI.</div>
+                        <div class="text-sm">Checks treat them as ordinary text, so they can't change a result. Check they belong in the document:</div>
+                        <ul class="text-sm list-disc ml-5 mt-1">
+                            @for (x of detail.check!.instruction_like!.slice(0, 5); track $index) {
+                                <li>
+                                    <span class="text-surface-500">{{ x.where }}:</span> "{{ x.sentence }}"
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                </p-message>
+            }
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                @for (f of fields; track f.key) {
+                    <div class="flex flex-col gap-2">
+                        <label [for]="f.key" class="font-medium text-sm">
+                            {{ f.label }}
+                            @if (f.required) {
+                                <span class="text-red-500">*</span>
+                            }
+                            @if (isDetected(f)) {
+                                <i class="pi pi-sparkles text-primary text-xs ml-1" [pTooltip]="detectedTip(f)"></i>
+                            }
+                        </label>
+                        @switch (f.kind) {
+                            @case ('text') {
+                                <input pInputText [id]="f.key" class="w-full" [placeholder]="f.placeholder ?? ''" [ngModel]="details[f.key]" (ngModelChange)="set(f.key, $event)" />
+                            }
+                            @case ('choice') {
+                                @if (f.key === 'doc_type') {
+                                    <p-select [inputId]="f.key" [options]="choices(f.key)" [fluid]="true" appendTo="body" placeholder="Choose a type" [ngModel]="details[f.key]" (ngModelChange)="set(f.key, $event)" />
+                                    @if (typeHint; as hint) {
+                                        <small class="text-orange-600 dark:text-orange-400"><i class="pi pi-exclamation-circle text-xs mr-1"></i>{{ hint }}</small>
+                                    }
+                                } @else {
+                                    <p-select [inputId]="f.key" [options]="choices(f.key)" [editable]="true" [fluid]="true" appendTo="body" placeholder="Select or type" [ngModel]="details[f.key]" (ngModelChange)="set(f.key, $event)" />
+                                }
+                            }
+                            @case ('date') {
+                                <p-datepicker [inputId]="f.key" [(ngModel)]="dates[f.key]" dataType="date" dateFormat="dd/mm/yy" [showIcon]="true" [selectOtherMonths]="true" [fluid]="true" appendTo="body" placeholder="dd/mm/yyyy" />
+                            }
+                        }
+                    </div>
+                }
+                <div class="flex flex-col gap-2">
+                    <label for="visibility" class="font-medium text-sm">Visibility</label>
+                    <p-select inputId="visibility" [options]="visibilityOptions" optionLabel="label" optionValue="value" [(ngModel)]="details.visibility" [fluid]="true" appendTo="body" />
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
+                <p-button label="Back" severity="secondary" [outlined]="true" (onClick)="back()" />
+                <p-button label="Continue to clause review" icon="pi pi-arrow-right" iconPos="right" [disabled]="!detailsValid" [loading]="savingDetails" (onClick)="saveDetails()" />
+            </div>
+        </div>
+    }
+
+    @if (step === 3 && detail) {
+        <div class="card mb-0">
+            <div class="flex flex-wrap justify-between items-start gap-4 mb-4">
+                <div class="min-w-0">
+                    <div class="text-lg font-semibold text-surface-900 dark:text-surface-0">Review the clauses</div>
+                    <div class="text-sm text-surface-500">
+                        {{ counts.total - counts.dropped }} of {{ counts.total }} clauses will be published · {{ counts.accepted }} accepted · {{ counts.pending }} to review
+                        @if (detail.prior) {
+                            · {{ counts.new }} new since v{{ detail.prior.version }}
+                        }
+                    </div>
+                    <div class="text-sm text-surface-500">Edit wording, split a clause holding two requirements, or drop text that isn't a clause. Changes save as you go.</div>
+                </div>
+                <p-button label="Accept all" icon="pi pi-check" severity="secondary" [outlined]="true" size="small" [loading]="acceptingAll" [disabled]="!counts.pending" (onClick)="acceptAll()" />
+            </div>
+
+            <app-pc-clause-viewer [detail]="detail" [editable]="true" [editingId]="editingId" [busyId]="busyId" (action)="onClauseAction($event)" />
+
+            <div class="flex justify-end gap-2 mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
+                <p-button label="Back" severity="secondary" [outlined]="true" (onClick)="back()" />
+                <p-button [label]="'Publish ' + (counts.total - counts.dropped) + ' clauses'" icon="pi pi-send" [loading]="publishing" [disabled]="counts.total === counts.dropped || editingId !== null" (onClick)="publish()" />
+            </div>
+        </div>
+    }
+
+    @if (step === 4 && result) {
+        <div class="card mb-0">
+            <div class="flex flex-col items-center text-center py-8">
+                <span class="w-14 h-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-4"><i class="pi pi-check text-2xl text-green-600"></i></span>
+                <div class="text-xl font-semibold text-surface-900 dark:text-surface-0 mb-1">Published</div>
+                <div class="text-surface-500">{{ result.document.title }} v{{ result.document.version }} · {{ result.published_clauses }} clauses</div>
+                @if (result.superseded.length) {
+                    <div class="text-sm text-surface-500 mt-1">The previous version is kept in its history. {{ result.carried }} clauses are unchanged from it.</div>
+                }
+                @if (prefill) {
+                    <div class="text-sm text-surface-500 mt-3 max-w-xl">The gaps that pointed to this document are being checked against it again. The outcome shows on each finding, beside the note about this document, in a minute or two.</div>
+                }
+                @if (prefill) {
+                    <div class="flex flex-wrap justify-center gap-2 mt-6">
+                        @if (prefill.back) {
+                            <p-button label="Back to the finding" icon="pi pi-arrow-left" (onClick)="goBack()" />
+                        }
+                        <p-button label="Open document" icon="pi pi-book" severity="secondary" [outlined]="true" (onClick)="openDocument(result.document.document_id)" />
+                        <p-button label="Upload another" icon="pi pi-upload" severity="secondary" [outlined]="true" (onClick)="reset()" />
+                    </div>
+                }
+            </div>
+        </div>
+        @if (!prefill) {
+            <div class="card mb-0">
+                <app-check-now [documentId]="result.document.document_id" (skip)="openDocument(result.document.document_id)" />
+            </div>
+        }
+    }
+</div>

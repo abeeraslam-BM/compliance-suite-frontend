@@ -1,0 +1,151 @@
+<div class="card">
+    <div class="flex flex-wrap justify-between gap-4 mb-6">
+        <div class="flex-1 min-w-0">
+            <h1 class="text-2xl font-semibold mb-1">Policy Compliance</h1>
+            <p class="text-surface-500 dark:text-surface-400 m-0 max-w-3xl">Where every policy stands and what to do next.</p>
+        </div>
+        <div class="flex flex-wrap items-start gap-2">
+            <p-button label="New regulation check" icon="pi pi-verified" severity="secondary" [outlined]="true" (onClick)="newRegulationCheck()" />
+            <p-button label="Upload document" icon="pi pi-upload" (onClick)="upload()" />
+        </div>
+    </div>
+
+    @if (loading) {
+        <div class="flex items-center justify-center gap-2 py-16 text-surface-500"><i class="pi pi-spin pi-spinner"></i>Loading…</div>
+    } @else if (failed) {
+        <div class="flex flex-col items-center text-center py-12 text-surface-500">
+            <i class="pi pi-exclamation-circle text-4xl text-surface-300 mb-3"></i>
+            <div class="font-semibold text-surface-700 dark:text-surface-200 mb-1">The overview could not be loaded</div>
+            <div class="text-sm">Check that the policy service is running, then refresh this page.</div>
+        </div>
+    } @else {
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-surface-500 mb-3">Documents in each stage</h2>
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
+            @for (s of stages; track s.key; let i = $index) {
+                <button type="button" class="text-left p-4 rounded-lg border border-surface-200 dark:border-surface-700 hover:border-primary transition-colors bg-transparent cursor-pointer" (click)="library(s.key)" [title]="s.help">
+                    <div class="text-sm text-surface-500">{{ i + 1 }} · {{ s.label }}</div>
+                    <div class="text-3xl font-bold mt-1" [ngClass]="count(s.key) && (s.key === 'review' || s.key === 'add' || s.key === 'publish') ? 'text-orange-500' : ''">{{ count(s.key) }}</div>
+                    <div class="text-xs text-surface-500 mt-1">{{ s.help }}</div>
+                </button>
+            }
+            <button type="button" class="text-left p-4 rounded-lg border border-surface-200 dark:border-surface-700 hover:border-primary transition-colors bg-transparent cursor-pointer" (click)="library('done')">
+                <div class="text-sm text-surface-500">Up to date</div>
+                <div class="text-3xl font-bold mt-1 text-green-500">{{ upToDate }}</div>
+                <div class="text-xs text-surface-500 mt-1">Checked, nothing open</div>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <section class="xl:col-span-2 min-w-0">
+                <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                    <h2 class="text-lg font-semibold m-0">Continue where you left off</h2>
+                    @if (openFindings.open) {
+                        <span class="text-sm text-surface-500">{{ openFindings.open | number }} findings open · {{ openFindings.p1 }} are P1</span>
+                    }
+                </div>
+                @if (!todo.length) {
+                    <div class="p-6 rounded-lg border border-surface-200 dark:border-surface-700 text-center text-surface-500">
+                        <i class="pi pi-check-circle text-3xl text-green-500 mb-2"></i>
+                        <div>Nothing waiting. Every document is checked and has no open findings.</div>
+                    </div>
+                } @else {
+                    <div class="rounded-lg border border-surface-200 dark:border-surface-700 overflow-x-auto">
+                        <table class="w-full text-sm min-w-[36rem]">
+                            <thead>
+                                <tr class="text-left text-surface-500 border-b border-surface-200 dark:border-surface-700">
+                                    <th class="p-3 font-semibold">Document</th>
+                                    <th class="p-3 font-semibold">Stage</th>
+                                    <th class="p-3 font-semibold">Status</th>
+                                    <th class="p-3 font-semibold text-right">Next step</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (t of todo; track t.doc.document_id) {
+                                    <tr class="border-b border-surface-100 dark:border-surface-800 last:border-b-0">
+                                        <td class="p-3">
+                                            <a class="font-semibold text-surface-900 dark:text-surface-0 hover:text-primary cursor-pointer" [routerLink]="[base, 'library', t.doc.document_id]">{{ t.doc.title }}</a>
+                                            <div class="text-xs text-surface-500">{{ t.doc.doc_type || 'Policy' }}{{ t.doc.version ? ' · v' + t.doc.version : '' }}{{ t.doc.department ? ' · ' + t.doc.department : '' }}</div>
+                                        </td>
+                                        <td class="p-3"><p-tag [value]="stageLabel(t.stage)" [severity]="stageTone(t.stage)" /></td>
+                                        <td class="p-3 text-surface-600 dark:text-surface-300">
+                                            @switch (t.stage) {
+                                                @case ('add') {
+                                                    Uploaded, not published
+                                                }
+                                                @case ('publish') {
+                                                    Published, never checked
+                                                }
+                                                @case ('check') {
+                                                    {{ t.doc.running?.title }} running
+                                                }
+                                                @case ('review') {
+                                                    {{ t.doc.open }} open{{ t.doc.open_p1 ? ' · ' + t.doc.open_p1 + ' P1' : '' }}
+                                                }
+                                                @case ('fix') {
+                                                    {{ t.doc.accepted }} accepted, not in a new version
+                                                }
+                                            }
+                                        </td>
+                                        <td class="p-3 text-right whitespace-nowrap">
+                                            <p-button [label]="t.next.label" icon="pi pi-arrow-right" iconPos="right" size="small" [text]="true" (onClick)="go(t.next)" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+
+            <aside class="flex flex-col gap-4 min-w-0">
+                <section class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                    <h2 class="text-base font-semibold mt-0 mb-3">Running now</h2>
+                    @if (!running.length) {
+                        <div class="text-sm text-surface-500">No check is running.</div>
+                    }
+                    @for (r of running; track r.check_id) {
+                        <button type="button" class="w-full text-left bg-transparent border-0 p-0 mb-3 cursor-pointer" (click)="openCheck(r)">
+                            <div class="text-sm font-semibold text-surface-900 dark:text-surface-0 hover:text-primary">{{ r.title }}</div>
+                            <div class="text-xs text-surface-500 mb-1">{{ r.kind === 'policy' ? 'Policy check' : 'Regulation check' }} · {{ r.status === 'queued' ? 'waiting to start' : 'step ' + r.step + ' of ' + r.steps }}</div>
+                            <p-progressbar [value]="progress(r)" [showValue]="false" styleClass="h-2" />
+                        </button>
+                    }
+                    @if (running.length) {
+                        <div class="text-xs text-surface-500">You get a pop-up and a bell notice when one ends.</div>
+                    }
+                </section>
+
+                <section class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                    <h2 class="text-base font-semibold mt-0 mb-3">Reviews due</h2>
+                    @if (!dueReviews.length) {
+                        <div class="text-sm text-surface-500">No review is due in the next 90 days.</div>
+                    }
+                    @for (r of dueReviews; track r.doc.document_id) {
+                        <div class="flex justify-between gap-2 text-sm mb-2">
+                            <a class="truncate hover:text-primary cursor-pointer" [routerLink]="[base, 'library', r.doc.document_id]">{{ r.doc.title }}</a>
+                            <span class="whitespace-nowrap font-medium" [ngClass]="r.days < 0 ? 'text-red-500' : 'text-orange-500'">
+                                {{ r.days < 0 ? 'Overdue' : (r.doc.review_date | date: 'dd MMM yyyy') }}
+                            </span>
+                        </div>
+                    }
+                </section>
+
+                @if (missing.length) {
+                    <section class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                        <h2 class="text-base font-semibold mt-0 mb-1">Missing documents</h2>
+                        <div class="text-xs text-surface-500 mb-3">Mentioned in your policies, not uploaded.</div>
+                        @for (m of missing; track m.title) {
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <div class="min-w-0">
+                                    <div class="text-sm font-medium">{{ m.title }}</div>
+                                    <div class="text-xs text-surface-500 truncate">Referred to by {{ m.referred_by.join(', ') }}</div>
+                                </div>
+                                <p-button label="Upload" icon="pi pi-upload" size="small" [text]="true" (onClick)="uploadMissing(m)" />
+                            </div>
+                        }
+                    </section>
+                }
+            </aside>
+        </div>
+    }
+</div>

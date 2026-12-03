@@ -1,0 +1,213 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">Regulatory Updates</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">New and amended regulations picked up by the crawler, waiting to be reviewed before they reach the compliance library.</p>
+        </div>
+        <div class="flex gap-2">
+            <p-button icon="pi pi-refresh" severity="secondary" [text]="true" [rounded]="true" (onClick)="refresh()" [loading]="loadingRuns()" pTooltip="Reload" />
+            <p-button label="Sync from crawler" icon="pi pi-sync" routerLink="/regulatory/sync" />
+        </div>
+    </div>
+
+    <div *ngIf="error()" class="p-4 mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm"><i class="pi pi-exclamation-triangle mr-2"></i>{{ error() }}</div>
+
+    <!-- last sync strip -->
+    <div *ngIf="latestRun() as last" class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-surface-50 dark:bg-surface-800 mb-4 text-sm">
+        <div class="flex items-center gap-3 min-w-0">
+            <i class="pi pi-sync text-primary"></i>
+            <div class="min-w-0">
+                <div class="font-medium">Last synced {{ fmtDateTime(last.finished_at ?? last.started_at) }}</div>
+                <div class="text-xs text-surface-500 truncate">
+                    {{ last.regulators.join(', ') || last.job }} ·
+                    <ng-container *ngIf="last.changes as c">{{ fmtNumber(c.new.total) }} new · {{ fmtNumber(c.modified.total) }} amended · {{ fmtNumber(c.deleted.total) }} withdrawn</ng-container>
+                    <ng-container *ngIf="!last.changes">no change record</ng-container>
+                    · {{ fmtDuration(last.seconds) }}
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <p-tag [value]="runStateLabel(last.state)" [severity]="runStateSeverity(last.state)" />
+            <p-tag *ngIf="last.alert_level !== 'none'" [value]="last.alert_level" [severity]="alertSeverity(last.alert_level)" [pTooltip]="last.alerts.length ? last.alerts[0].message : ''" />
+        </div>
+    </div>
+
+    <!-- counters -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500"><i class="pi pi-inbox mr-1"></i>Awaiting review</div>
+            <div class="text-4xl font-bold text-orange-500 my-2">{{ fmtNumber(awaitingTotal()) }}</div>
+            <div class="text-xs text-surface-500">across all syncs</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500"><i class="pi pi-pencil mr-1"></i>Open amendments</div>
+            <div class="text-4xl font-bold my-2">{{ fmtNumber(pendingTotals().modified) }}</div>
+            <div class="text-xs text-surface-500">changed text awaiting review</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500"><i class="pi pi-plus-circle mr-1"></i>New regulations</div>
+            <div class="text-4xl font-bold text-green-500 my-2">{{ fmtNumber(pendingTotals().new) }}</div>
+            <div class="text-xs text-surface-500">not yet in the library</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500"><i class="pi pi-check-circle mr-1"></i>Decided in this sync</div>
+            <div class="text-4xl font-bold my-2">{{ fmtNumber(runCounts().accepted + runCounts().rejected) }}</div>
+            <div class="text-xs text-surface-500">{{ runCounts().accepted }} accepted · {{ runCounts().rejected }} rejected</div>
+        </div>
+    </div>
+
+    <!-- filters -->
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+        <p-select [options]="runs()" [ngModel]="selectedRun()" (ngModelChange)="selectRun($event)" placeholder="Choose a sync" styleClass="w-96" [filter]="true" filterBy="job,regulators">
+            <ng-template let-run pTemplate="selectedItem">{{ runLabel(run) }}</ng-template>
+            <ng-template let-run pTemplate="item">
+                <div class="flex items-center justify-between gap-3 w-full">
+                    <span class="truncate">{{ runLabel(run) }}</span>
+                    <span *ngIf="changePending(run)" class="text-xs text-orange-500 whitespace-nowrap">{{ changePending(run) }} pending</span>
+                </div>
+            </ng-template>
+        </p-select>
+        <p-iconfield class="flex-1 min-w-52">
+            <p-inputicon class="pi pi-search" />
+            <input pInputText type="text" class="w-full" placeholder="Search title, reference or folder" [(ngModel)]="search" (ngModelChange)="filtersChanged()" />
+        </p-iconfield>
+        <p-select [options]="regulatorOptions()" optionLabel="label" optionValue="value" [(ngModel)]="regulatorFilter" (onChange)="filtersChanged()" styleClass="w-56" />
+        <p-select [options]="typeOptions" optionLabel="label" optionValue="value" [(ngModel)]="typeFilter" (onChange)="filtersChanged()" styleClass="w-44" />
+        <p-select [options]="stageOptions" optionLabel="label" optionValue="value" [(ngModel)]="stageFilter" (onChange)="filtersChanged()" styleClass="w-44" />
+        <p-selectbutton [options]="viewOptions" [(ngModel)]="view" optionLabel="label" optionValue="value" [allowEmpty]="false">
+            <ng-template let-item pTemplate="item"><i [class]="item.icon + ' mr-1'"></i>{{ item.label }}</ng-template>
+        </p-selectbutton>
+    </div>
+
+    <div *ngIf="loadingChanges()" class="py-8 text-center text-surface-400 text-sm"><i class="pi pi-spin pi-spinner mr-2"></i>Loading changes</div>
+
+    <div *ngIf="!loadingChanges() && selectedRun() && !filtered().length" class="py-10 text-center text-surface-400 text-sm rounded-lg border border-dashed border-surface-200 dark:border-surface-700">
+        <i class="pi pi-check-circle text-2xl text-green-500 block mb-2"></i>
+        {{ changes().length ? 'No changes match the filters.' : 'This sync found nothing new or changed.' }}
+    </div>
+
+    <div *ngIf="!loadingRuns() && !runs().length" class="py-10 text-center text-surface-400 text-sm rounded-lg border border-dashed border-surface-200 dark:border-surface-700">
+        No sync has run yet. Configure the scope and press Sync now on Sync Configuration.
+    </div>
+
+    <!-- tree view -->
+    <ng-container *ngIf="!loadingChanges() && view === 'tree' && filtered().length">
+        <div class="grid grid-cols-12 gap-2 px-3 py-2 text-xs uppercase tracking-wide text-surface-500 border-b border-surface-200 dark:border-surface-700">
+            <div class="col-span-5">Regulator / folder / regulation</div>
+            <div class="col-span-2">Change</div>
+            <div class="col-span-2">Stage</div>
+            <div class="col-span-2">Detected</div>
+            <div class="col-span-1"></div>
+        </div>
+        <div *ngFor="let g of groups()" class="border-b border-surface-100 dark:border-surface-800">
+            <div class="grid grid-cols-12 gap-2 items-center px-3 py-2 bg-surface-50 dark:bg-surface-800 cursor-pointer" (click)="g.expanded = !g.expanded">
+                <div class="col-span-5 flex items-center gap-2 min-w-0">
+                    <i class="pi text-xs" [ngClass]="g.expanded ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
+                    <i class="pi pi-building text-amber-600"></i>
+                    <span class="font-medium truncate">{{ g.regulator }}</span>
+                    <span class="text-xs text-surface-400">({{ g.counts.total }})</span>
+                </div>
+                <div class="col-span-2 flex flex-wrap gap-1">
+                    <p-tag *ngIf="g.counts.fresh" [value]="g.counts.fresh + ' new'" severity="success" styleClass="text-[10px]" />
+                    <p-tag *ngIf="g.counts.amended" [value]="g.counts.amended + ' amended'" severity="warn" styleClass="text-[10px]" />
+                    <p-tag *ngIf="g.counts.withdrawn" [value]="g.counts.withdrawn + ' withdrawn'" severity="danger" styleClass="text-[10px]" />
+                </div>
+                <div class="col-span-2 text-xs">
+                    <span *ngIf="g.counts.pending" class="text-orange-600 font-medium">{{ g.counts.pending }} to review</span><span *ngIf="!g.counts.pending" class="text-surface-400">all decided</span>
+                </div>
+                <div class="col-span-3"></div>
+            </div>
+
+            <ng-container *ngIf="g.expanded">
+                <div *ngFor="let f of g.folders">
+                    <div class="grid grid-cols-12 gap-2 items-center px-3 py-1.5 pl-9 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800" (click)="f.expanded = !f.expanded">
+                        <div class="col-span-5 flex items-center gap-2 min-w-0">
+                            <i class="pi text-xs" [ngClass]="f.expanded ? 'pi-chevron-down' : 'pi-chevron-right'"></i>
+                            <i class="pi pi-folder text-amber-500"></i>
+                            <span class="truncate text-sm">{{ f.folder }}</span>
+                            <span class="text-xs text-surface-400">({{ f.changes.length }})</span>
+                        </div>
+                        <div class="col-span-2"></div>
+                        <div class="col-span-2 text-xs">
+                            <span *ngIf="f.pending" class="text-orange-600">{{ f.pending }} to review</span>
+                        </div>
+                        <div class="col-span-3"></div>
+                    </div>
+                    <ng-container *ngIf="f.expanded">
+                        <div *ngFor="let c of f.changes" class="grid grid-cols-12 gap-2 items-center px-3 py-2 pl-16 border-t border-surface-100 dark:border-surface-800 hover:bg-surface-50 dark:hover:bg-surface-800">
+                            <div class="col-span-5 min-w-0">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="w-2 h-2 rounded-full flex-shrink-0" [ngClass]="c.decision === 'pending' ? 'bg-orange-400' : c.decision === 'accepted' ? 'bg-green-500' : 'bg-surface-400'"></span>
+                                    <span class="truncate text-sm">{{ c.title || 'Regulation #' + c.regulation_id }}</span>
+                                </div>
+                                <div class="text-[11px] text-surface-400 truncate pl-4">{{ c.document_url || 'record ' + c.regulation_id }}</div>
+                            </div>
+                            <div class="col-span-2"><p-tag [value]="changeLabel(c.type)" [severity]="changeSeverity(c.type)" styleClass="text-[10px]" /></div>
+                            <div class="col-span-2">
+                                <p-tag [value]="decisionLabel(c.decision)" [severity]="decisionSeverity(c.decision)" styleClass="text-[10px]" [pTooltip]="c.reviewed_by ? 'by ' + c.reviewed_by + ' on ' + fmtDateTime(c.reviewed_at) : ''" />
+                            </div>
+                            <div class="col-span-2 text-xs">{{ fmtDate(c.type === 'new' ? selectedRun()?.finished_at : (c.updated_at ?? selectedRun()?.finished_at)) }}</div>
+                            <div class="col-span-1 text-right">
+                                <p-button [label]="c.decision === 'pending' ? 'Review' : 'View'" icon="pi pi-arrow-right" iconPos="right" size="small" [outlined]="c.decision !== 'pending'" (onClick)="review(c)" />
+                            </div>
+                        </div>
+                    </ng-container>
+                </div>
+            </ng-container>
+        </div>
+    </ng-container>
+
+    <!-- grid view -->
+    <ng-container *ngIf="!loadingChanges() && view === 'grid' && filtered().length">
+        <div class="flex items-center gap-2 mb-2" *ngIf="pendingSelected().length">
+            <span class="text-sm text-surface-500">{{ pendingSelected().length }} pending selected</span>
+            <p-button label="Accept selected" icon="pi pi-check" size="small" (onClick)="openBulk('accepted')" />
+            <p-button label="Reject selected" icon="pi pi-times" size="small" severity="danger" [outlined]="true" (onClick)="openBulk('rejected')" />
+        </div>
+        <p-table [value]="filtered()" [(selection)]="selectedRows" dataKey="change_id" [paginator]="filtered().length > 25" [rows]="25" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll">
+            <ng-template pTemplate="header">
+                <tr>
+                    <th style="width: 3rem"><p-tableHeaderCheckbox /></th>
+                    <th>Regulation</th>
+                    <th>Regulator</th>
+                    <th>Folder</th>
+                    <th>Change</th>
+                    <th>Stage</th>
+                    <th>Reviewed by</th>
+                    <th></th>
+                </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-c>
+                <tr>
+                    <td><p-tableCheckbox [value]="c" [disabled]="c.decision !== 'pending'" /></td>
+                    <td class="text-sm">
+                        <div>{{ c.title || 'Regulation #' + c.regulation_id }}</div>
+                        <div class="text-[11px] text-surface-400 truncate max-w-md">{{ c.document_url }}</div>
+                    </td>
+                    <td class="text-xs" [pTooltip]="c.regulator">{{ acronymOf(c.regulator) }}</td>
+                    <td class="text-xs">{{ c.source_system || '—' }}</td>
+                    <td><p-tag [value]="changeLabel(c.type)" [severity]="changeSeverity(c.type)" styleClass="text-[10px]" /></td>
+                    <td><p-tag [value]="decisionLabel(c.decision)" [severity]="decisionSeverity(c.decision)" styleClass="text-[10px]" /></td>
+                    <td class="text-xs">
+                        {{ c.reviewed_by || '—' }}
+                        <div *ngIf="c.reviewed_at" class="text-[10px] text-surface-400">{{ fmtDateTime(c.reviewed_at) }}</div>
+                    </td>
+                    <td class="text-right"><p-button [label]="c.decision === 'pending' ? 'Review' : 'View'" icon="pi pi-arrow-right" iconPos="right" size="small" [outlined]="c.decision !== 'pending'" (onClick)="review(c)" /></td>
+                </tr>
+            </ng-template>
+        </p-table>
+    </ng-container>
+</div>
+
+<p-dialog [visible]="!!bulkDialog()" (visibleChange)="!$event && bulkDialog.set(null)" [modal]="true" [style]="{ width: '32rem' }" [header]="(bulkDialog() === 'accepted' ? 'Accept ' : 'Reject ') + pendingSelected().length + ' change(s)'">
+    <p class="text-sm text-surface-600 mt-0">
+        <ng-container *ngIf="bulkDialog() === 'accepted'">Accepted changes become the current version in the library.</ng-container>
+        <ng-container *ngIf="bulkDialog() === 'rejected'">Rejected amendments are rolled back to the previous stored version; rejected new regulations stay out of the library.</ng-container>
+        The decision is recorded under your name.
+    </p>
+    <textarea pTextarea [(ngModel)]="bulkNote" rows="3" class="w-full" placeholder="Note (optional, kept with each decision)" maxlength="500"></textarea>
+    <ng-template pTemplate="footer">
+        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="bulkDialog.set(null)" />
+        <p-button [label]="bulkDialog() === 'accepted' ? 'Accept' : 'Reject'" [severity]="bulkDialog() === 'accepted' ? 'primary' : 'danger'" (onClick)="confirmBulk()" [loading]="deciding()" />
+    </ng-template>
+</p-dialog>

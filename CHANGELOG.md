@@ -1,0 +1,99 @@
+# Changelog
+
+## 0.5.1 (2026-12-03)
+
+- Compliance Rule List: CSV export of the ticked rows or the page, row checkboxes with a
+  selection bar, sorting on every column, a published-date range filter, and Save view / Reset
+  view kept in the browser. Sort, dates and search act on the loaded page, as the note under
+  the filters says; the server-side parameters are listed in `docs/08-uc2-complete.md`.
+
+## 0.5.0 (2026-12-03)
+
+- Clean-up before the first push: unused template images, demo styles, the export button,
+  the Karma test scaffolding and nine npm packages nothing imports removed; the legacy
+  status route dropped from the crawler API service; comments neutralised; Prettier run
+  over every source file outside the layout folder.
+- Folder, project name and build output renamed to `compliance-suite-frontend`.
+- Users and Roles page against the identity service's admin routes: list, search, new user,
+  edit, unlock, roles, password, deactivate and activate; read-only roles tab. Application
+  Settings page: where each module keeps its settings. `docs/10-admin.md`.
+- UC-108 policy module ported from the UC-108 front end into `features/policy/` (home, library,
+  upload, document, regulation and policy checks, findings, ask, configuration). Mounted at
+  `/policy`, check bell and pop-ups in a shell component, menu rows for Policy Home and Policy
+  Configuration. `docs/09-uc108-port.md`.
+
+## 0.4.1 (2026-12-03)
+
+- Compliance Library reshaped: country cards with a tile per regulator (stored total, crawler
+  mark); a round refresh button that re-reads the list.
+- Library Details page (`/regulatory/library/browse/:categoryId`): the country's tree on the
+  left, folder tiles and a document table on the right, a document opened in place with
+  previous/next, Open record, Content and Requirements tabs, Details and Source cards.
+  `components/library-tree/` rebuilt for one country with folder/document sorting.
+- In-place record: Version mark, Versions tab with the newest version diffed against the
+  previous one, Files line; a document card with an Open document link for records that
+  hold no text (PDF publications).
+- Overview page built: library and sync tiles, the three-step flow card, recent syncs and
+  totals by country; analysis and policy tiles inert until those modules are connected.
+
+## 0.4.0 (2026-12-02)
+
+UC-02 complete: every function the crawler API offers the front end (`docs/08-uc2-complete.md`).
+
+- Regulator Monitoring page: alerts, staleness, monitor jobs with Run now, legacy pipeline status.
+- Add regulation page: typed-in record or PDF/Word upload (analysis skipped), filed in a folder.
+- Regulation detail: Edit dialog (`PUT /regulations/{id}`), active version shown, versions set
+  active or inactive. The legacy status-only editor is gone.
+- Service Health page: identity, crawler and policy API probes, crawler counters, scheduler.
+- Decision: nothing inside a screen is hidden by permission until the roles are confirmed.
+
+## 0.3.1 (2026-12-02)
+
+- Favicon replaced: the browser tab showed the Risk Nucleus icon; now the Compliance Suite mark.
+- Login page: form and footer centred in the right-hand pane (`docs/06-brand.md`).
+
+## 0.3.0 (2026-12-01)
+
+Sign-in through the compliance suite's identity service (`docs/07-gateway-sign-in.md`).
+
+- `AuthService` against `/auth`: login, profile on app start, one shared refresh, logout. The
+  sign-in is the service's HttpOnly cookies; the app stores nothing about the user.
+- Access by permission code from the profile, not by role name: `PERMISSIONS` constant,
+  `permissionGuard` on every layout child route, menu entries carry a permission, home page is the
+  first entry the user may open.
+- Session interceptor: refresh and retry once on `401`, message and profile reload on `403`.
+- Login page moved to `/login`; neutral failure message; `returnUrl` honoured.
+- Identity headers interceptor, local user list, SHA-256 helper and role guard removed.
+- Proxy, nginx and Dockerfile: `/auth` to the identity service (8090); policy API on 8108.
+
+## 0.2.1 (2026-11-30)
+
+- Risk Nucleus logo and wordmark replaced by a neutral Compliance Suite mark and name
+  (`public/images/brand-mark-*.png`, `brand-name-*.png`) in the sidebar, the login page and the
+  not-found page. The sidebar change is image paths only (`docs/06-brand.md`).
+
+## 0.2.0 (2026-11-27)
+
+Standalone shell (phase 0 of `handoff/standalone-plan.md`). Documented step by step in `docs/`.
+
+- Removed the System X2 platform modules (configuration, dynamic fields, workflow, rcsa, action
+  plan, qna, incident and loss), the platform login flow (encryption, tenant, token refresh), the
+  mock interceptor and the platform-only guards and services.
+- Own sign-in: `LocalAuthService` against `public/config/users.json` (SHA-256 password hashes),
+  session in `sessionStorage`, auth, guest and role guards.
+- Menu in code (`core/config/menu.ts`) with roles per entry; `MenuService` filters it.
+- Two interceptors left: error toast and identity headers on `/crawlerapi` and `/policyapi`.
+- Proxy, nginx and Dockerfile carry both backends (crawler API 8000, policy API 8001).
+- Routes and placeholder pages for Overview, Compliance Analysis, Policy and Procedure and
+  Administration, so every menu entry opens a page.
+- Project renamed to `standalone-system-frontend`.
+
+## 0.1.0 (2026-11-26)
+
+- Baseline: copy of the UC-108 front end shell (Angular 19, PrimeNG 19) with the platform
+  feature modules removed except those the layout depends on.
+- New module `features/regulatory-library`: Compliance Library tree, regulation detail with
+  version comparison and isolated document viewer, Compliance Rule List, Regulatory Update Queue
+  with bulk decisions, change review, Sync Configuration with Sync now and history.
+- `/crawlerapi` proxy to the UC-02 crawler API (proxy.conf.json, nginx.conf), identity header
+  interceptor, mock menu reduced to the UC-02 screens.

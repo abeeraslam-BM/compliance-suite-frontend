@@ -1,0 +1,486 @@
+<div class="flex flex-col gap-4">
+    <div class="card mb-0">
+        <div class="flex flex-wrap justify-between items-start gap-4 mb-4">
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                    <p-button icon="pi pi-arrow-left" [text]="true" [rounded]="true" severity="secondary" size="small" ariaLabel="Back" (onClick)="back()" />
+                    <h1 class="text-2xl font-semibold m-0">{{ check?.policy ?? 'Policy check' }}</h1>
+                    @if (check) {
+                        <p-tag [value]="statusText[check.status]" [severity]="statusTone[check.status]" />
+                        <p-tag [value]="'Check ' + check.version" severity="secondary" />
+                    }
+                </div>
+                @if (check) {
+                    <div class="text-surface-500 dark:text-surface-400 text-sm flex flex-wrap gap-x-3 ml-10">
+                        <span>{{ check.country }}</span>
+                        <span>· {{ check.regulator_names }}</span>
+                        <span>· {{ check.created_at | date: 'd MMM y, HH:mm' }}</span>
+                        @if (check.submitted_by) {
+                            <span>· by {{ check.submitted_by }}</span>
+                        }
+                        @if (check.archived) {
+                            <span class="text-orange-500">· Archived {{ check.archived.at | date: 'd MMM y' }}</span>
+                        }
+                    </div>
+                    @if (check.regulations?.length) {
+                        <div class="text-sm flex flex-wrap gap-2 ml-10 mt-2 items-center">
+                            <span class="text-surface-500">Checked against:</span>
+                            @for (r of check.regulations; track r.check_id) {
+                                <a [routerLink]="['/policy/regulation-checks', r.check_id]" class="px-2 py-0.5 rounded border border-surface-200 dark:border-surface-700 text-primary hover:underline text-xs">
+                                    <i class="pi pi-book text-xs mr-1"></i>{{ r.title }} · v{{ r.version }}
+                                </a>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        @if (check) {
+            <div class="mb-4 pb-4 border-b border-surface-200 dark:border-surface-700">
+                <app-stage-bar [stage]="isRunning(check.status) ? 'check' : 'review'" />
+            </div>
+        }
+        @if (check && check.status === 'waiting') {
+            <div class="p-3 rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/20 text-sm text-orange-700 dark:text-orange-300 mb-4">
+                <i class="pi pi-wifi mr-1"></i>Waiting for the model service — continues automatically
+                @if (check.next_try_at) {
+                    at {{ check.next_try_at | date: 'HH:mm' }}
+                }
+                . Nothing is lost: it resumes from this step.
+            </div>
+        }
+        @if (check && isRunning(check.status)) {
+            <div class="p-4 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 mb-4">
+                <div class="flex items-center gap-2 mb-3 text-sm font-semibold text-blue-700 dark:text-blue-300">
+                    <i class="pi pi-spin pi-spinner"></i>
+                    {{ steps[current - 1] }}…
+                    @if (check.progress.total) {
+                        <span class="font-normal">{{ check.progress.done }} / {{ check.progress.total }}</span>
+                    }
+                </div>
+                <p-progressbar [value]="percent" [showValue]="false" styleClass="h-2 mb-3" />
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    @for (s of steps; track s; let i = $index) {
+                        <span [ngClass]="{ 'text-green-600': stepState(i) === 'done', 'text-blue-700 dark:text-blue-300 font-semibold': stepState(i) === 'now', 'text-surface-400': stepState(i) === 'next' }">
+                            <i class="pi text-xs mr-1" [ngClass]="stepState(i) === 'done' ? 'pi-check' : stepState(i) === 'now' ? 'pi-spin pi-spinner' : 'pi-circle'"></i>{{ s }}
+                        </span>
+                    }
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mt-3">
+                    <span class="text-xs text-surface-500"><b>You don't need to wait here.</b> Results appear below as they are ready; leave any time and the check keeps running.</span>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <app-notify-me [checkId]="checkId" />
+                        <p-button label="Go to Home" icon="pi pi-home" size="small" severity="secondary" [outlined]="true" routerLink="/policy/home" />
+                        <p-button label="Back to Policy Checks" icon="pi pi-arrow-left" size="small" severity="secondary" [outlined]="true" (onClick)="back()" />
+                    </div>
+                </div>
+            </div>
+        }
+        @if (check?.status === 'failed' || check?.status === 'completed_with_errors') {
+            <div class="p-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-sm text-red-700 dark:text-red-300 mb-4">
+                <i class="pi pi-exclamation-triangle mr-1"></i>{{ check?.error || 'Some parts of this check failed.' }}
+            </div>
+        }
+
+        @if (check) {
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700 cursor-pointer" (click)="onTab('fix')">
+                    <div class="text-xs uppercase tracking-wide text-surface-500">Problems</div>
+                    <div class="text-4xl font-bold text-orange-500 my-2">{{ problems }}</div>
+                    <div class="text-xs text-surface-500">{{ verdicts['gap'] ?? 0 }} missing · {{ verdicts['partial'] ?? 0 }} partly · {{ verdicts['conflict'] ?? 0 }} different</div>
+                </div>
+                <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700 cursor-pointer" (click)="onTab('covered')">
+                    <div class="text-xs uppercase tracking-wide text-surface-500">Covered</div>
+                    <div class="text-4xl font-bold text-green-500 my-2">{{ verdicts['covered'] ?? 0 }}</div>
+                    <div class="text-xs text-surface-500">Obligations this policy already meets</div>
+                </div>
+                <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700 cursor-pointer" (click)="onTab('out_of_scope')">
+                    <div class="text-xs uppercase tracking-wide text-surface-500">Out of scope</div>
+                    <div class="text-4xl font-bold my-2">{{ verdicts['out_of_scope'] ?? 0 }}</div>
+                    <div class="text-xs text-surface-500">Obligations not for this policy</div>
+                </div>
+                <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700 cursor-pointer" (click)="mapFilter = 'linked'; onTab('map')">
+                    <div class="text-xs uppercase tracking-wide text-surface-500">Clauses linked</div>
+                    <div class="text-4xl font-bold text-blue-500 my-2">{{ check.policy_summary?.clauses?.linked ?? '–' }}</div>
+                    <div class="text-xs text-surface-500">Serve at least one regulation</div>
+                </div>
+                <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700 cursor-pointer" (click)="mapFilter = 'internal_rule'; onTab('map')">
+                    <div class="text-xs uppercase tracking-wide text-surface-500">Internal rules</div>
+                    <div class="text-4xl font-bold my-2">{{ check.policy_summary?.clauses?.internal_rule ?? '–' }}</div>
+                    <div class="text-xs text-surface-500">Clauses no regulation asks for</div>
+                </div>
+            </div>
+            @if (check.summary) {
+                <div class="text-xs text-surface-500 mt-3">{{ check.summary.requirements }} obligations checked from {{ check.regulations?.length ?? 0 }} regulation{{ (check.regulations?.length ?? 0) === 1 ? '' : 's' }}.</div>
+            }
+            @if (!isRunning(check.status)) {
+                <div class="mt-4"><app-instruction-flags [checkId]="checkId" /></div>
+                <div class="mt-4"><app-review-progress [checkId]="checkId" /></div>
+                <app-pc-missing-documents [checkId]="checkId" />
+            }
+        }
+    </div>
+
+    <div class="card mb-0">
+        <p-tabs [value]="tab" (valueChange)="onTab($event)">
+            <p-tablist>
+                <p-tab value="fix"><i class="pi pi-wrench mr-2"></i>Problems</p-tab>
+                @if (check?.compared_with) {
+                    <p-tab value="changes"><i class="pi pi-history mr-2"></i>Changes since version {{ check?.compared_with?.version }}</p-tab>
+                }
+                <p-tab value="map"><i class="pi pi-sitemap mr-2"></i>Map</p-tab>
+                <p-tab value="by_regulation"><i class="pi pi-book mr-2"></i>By regulation</p-tab>
+                <p-tab value="covered"><i class="pi pi-check-circle mr-2"></i>Covered</p-tab>
+                <p-tab value="out_of_scope"><i class="pi pi-minus-circle mr-2"></i>Out of scope</p-tab>
+            </p-tablist>
+        </p-tabs>
+
+        @if (tab !== 'by_regulation' && tab !== 'changes') {
+            <div class="flex flex-wrap items-center gap-2 my-4">
+                <p-iconfield iconPosition="left" class="min-w-72 flex-1 md:flex-none">
+                    <p-inputicon styleClass="pi pi-search" />
+                    <input pInputText type="text" [(ngModel)]="search" (ngModelChange)="onSearch()" placeholder="Search…" class="w-full" />
+                </p-iconfield>
+                @if (tab === 'fix') {
+                    <p-select [options]="page?.options?.priority ?? []" [(ngModel)]="priority" (onChange)="reset()" placeholder="Priority" [showClear]="true" appendTo="body" styleClass="min-w-36" />
+                    <p-select [options]="kindOptions" optionLabel="label" optionValue="value" [(ngModel)]="kind" (onChange)="reset()" placeholder="Type" [showClear]="true" appendTo="body" styleClass="min-w-36" />
+                }
+                @if (tab === 'map') {
+                    <p-selectbutton [options]="mapFilters" optionLabel="label" optionValue="value" [(ngModel)]="mapFilter" [allowEmpty]="false" />
+                }
+                @if (search || priority || kind || mapFilter !== 'all') {
+                    <p-button label="Clear" icon="pi pi-filter-slash" severity="secondary" [text]="true" (onClick)="clearFilters()" />
+                }
+                <span class="ml-auto text-sm text-surface-500">
+                    @if (tab === 'map') {
+                        {{ map?.counts?.linked ?? 0 }} linked · {{ map?.counts?.internal_rule ?? 0 }} internal rules
+                    } @else {
+                        {{ page?.total ?? 0 }} item{{ page?.total === 1 ? '' : 's' }}
+                    }
+                </span>
+            </div>
+        }
+
+        @if (tab === 'changes') {
+            @if (loading && !changes) {
+                <div class="text-center py-10 text-surface-500"><i class="pi pi-spin pi-spinner mr-1"></i>Comparing the versions…</div>
+            } @else if (!changes) {
+                <div class="text-center py-10 text-surface-500">{{ check && isRunning(check.status) ? 'The comparison appears when the obligations are judged.' : 'There is no earlier version to compare with.' }}</div>
+            } @else {
+                <div class="text-sm text-surface-500 my-4">
+                    Clauses compared with version {{ changes.compared_with.version }}: {{ changes.clauses.same }} unchanged · {{ changes.clauses.edited }} edited · {{ changes.clauses.removed }} removed · {{ changes.clauses.new }} new.
+                    {{ changes.duties.no_change }} obligations unaffected
+                    @if (changes.duties.new_duty) {
+                        · {{ changes.duties.new_duty }} new obligations judged for the first time
+                    }
+                    .
+                </div>
+                @if (changes.follow_up) {
+                    <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700 mb-4">
+                        <div class="font-semibold text-surface-900 dark:text-surface-0 mb-3">Since version {{ changes.compared_with.version }}</div>
+                        <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                            <div>
+                                <div class="text-xs uppercase tracking-wide text-surface-500" title="The new version fully meets the requirement.">Resolved</div>
+                                <div class="text-3xl font-bold text-green-500 mt-1">{{ changes.summary.solved }}</div>
+                                <div class="text-xs text-surface-500">{{ changes.summary.fix_applied }} remediated as recommended</div>
+                            </div>
+                            <div>
+                                <div class="text-xs uppercase tracking-wide text-surface-500" title="Coverage improved, but part of the requirement is still not met.">Partially resolved</div>
+                                <div class="text-3xl font-bold mt-1">{{ changes.summary.better_not_solved }}</div>
+                            </div>
+                            <button type="button" class="text-left cursor-pointer bg-transparent border-0 p-0" (click)="showStillOpen = !showStillOpen">
+                                <div class="text-xs uppercase tracking-wide text-surface-500" title="The same finding as in the previous version.">Unresolved</div>
+                                <div class="text-3xl font-bold text-orange-500 mt-1">{{ changes.summary.still_open }}</div>
+                                <div class="text-xs text-primary">{{ showStillOpen ? 'Hide list' : 'Show list' }}</div>
+                            </button>
+                            <div>
+                                <div class="text-xs uppercase tracking-wide text-surface-500" title="Requirements met before that are no longer met.">Newly non-compliant</div>
+                                <div class="text-3xl font-bold mt-1" [ngClass]="changes.summary.newly_broken ? 'text-red-500' : ''">{{ changes.summary.newly_broken }}</div>
+                            </div>
+                            <div>
+                                <div class="text-xs uppercase tracking-wide text-surface-500" title="Needs a reviewer's decision.">Pending review</div>
+                                <div class="text-3xl font-bold mt-1" [ngClass]="changes.summary.to_review ? 'text-orange-500' : ''">{{ changes.summary.to_review }}</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+                @for (n of changes.review_notes; track n.requirement_id) {
+                    <div class="p-3 rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/20 text-sm mb-3">
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <p-tag value="Possible contradiction" severity="warn" />
+                            <span class="text-xs text-surface-500">A new clause may say the opposite of this obligation, which is still marked covered.</span>
+                            <span class="text-xs text-surface-500 ml-auto"><i class="pi pi-book text-xs mr-1"></i>{{ n.regulation }}</span>
+                        </div>
+                        <div class="text-surface-900 dark:text-surface-0">{{ n.text }}</div>
+                        @for (c of n.clauses; track c.clause_id) {
+                            <div class="border-l-2 border-orange-400 pl-2 mt-1 text-surface-600 dark:text-surface-300">
+                                @if (c.number) {
+                                    {{ c.number }}
+                                }
+                                {{ c.text }}
+                            </div>
+                        }
+                        @if (n.why) {
+                            <div class="text-xs text-surface-500 mt-2">{{ n.why }}</div>
+                        }
+                    </div>
+                }
+                @if (showStillOpen) {
+                    <div class="mb-4 flex flex-col gap-2">
+                        @for (s of changes.still_open; track s.requirement_id) {
+                            <div class="p-3 rounded-lg border border-surface-200 dark:border-surface-700 text-sm">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <p-tag [value]="s.verdict" [severity]="verdictTone[s.verdict] ?? 'secondary'" />
+                                    <span class="text-xs text-surface-500 ml-auto"><i class="pi pi-book text-xs mr-1"></i>{{ s.regulation }}</span>
+                                </div>
+                                <div class="text-surface-900 dark:text-surface-0">{{ s.text }}</div>
+                            </div>
+                        }
+                    </div>
+                }
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+                    @for (o of outcomes; track o.value) {
+                        @if (o.value !== 'not_judged' || changes.duties.not_judged) {
+                            <button type="button" class="p-3 rounded-lg border text-left cursor-pointer" [ngClass]="outcomeFilter === o.value ? 'border-primary' : 'border-surface-200 dark:border-surface-700'" (click)="pickOutcome(o.value)">
+                                <div class="text-xs uppercase tracking-wide text-surface-500">{{ o.label }}</div>
+                                <div class="text-2xl font-bold mt-1">{{ changes.duties[o.value] }}</div>
+                            </button>
+                        }
+                    }
+                </div>
+                <div class="flex flex-col gap-3">
+                    @for (x of changeRows; track x.requirement_id) {
+                        <div class="p-3 rounded-lg border border-surface-200 dark:border-surface-700 text-sm">
+                            <div class="flex flex-wrap items-center gap-2 mb-2">
+                                <p-tag [value]="outcome(x.outcome).label" [severity]="outcome(x.outcome).tone" />
+                                @if (x.fix_applied) {
+                                    <p-tag value="Suggested fix found" severity="success" />
+                                }
+                                <span class="text-xs text-surface-500">{{ x.was.replace('_', ' ') }} <i class="pi pi-arrow-right text-xs"></i> {{ (x.now ?? 'not judged').replace('_', ' ') }}</span>
+                                <span class="text-xs text-surface-500 ml-auto"><i class="pi pi-book text-xs mr-1"></i>{{ x.regulation }}</span>
+                            </div>
+                            <div class="text-surface-900 dark:text-surface-0 mb-2">{{ x.text }}</div>
+                            @for (c of x.changed_clauses; track c.clause_id) {
+                                <div class="border-l-2 border-orange-400 pl-2 mt-1">
+                                    <span class="text-xs font-semibold capitalize"
+                                        >{{ c.change }} clause
+                                        @if (c.number) {
+                                            {{ c.number }}
+                                        }
+                                    </span>
+                                    <div class="text-surface-600 dark:text-surface-300 line-clamp-3">{{ c.text }}</div>
+                                </div>
+                            }
+                            @if (x.now_covered_by.length) {
+                                <div class="text-xs text-surface-500 mt-2 mb-1">Now relies on:</div>
+                                @for (c of x.now_covered_by; track c.clause_id) {
+                                    <div class="border-l-2 border-green-400 pl-2 mt-1 text-surface-600 dark:text-surface-300 line-clamp-2">
+                                        @if (c.number) {
+                                            {{ c.number }}
+                                        }
+                                        {{ c.text }}
+                                    </div>
+                                }
+                            }
+                        </div>
+                    } @empty {
+                        <div class="text-center py-10 text-surface-500">Nothing here.</div>
+                    }
+                </div>
+                @if (changes.removed_internal_rules.length) {
+                    <div class="text-xs text-surface-500 mt-4">
+                        {{ changes.removed_internal_rules.length }} removed clause{{ changes.removed_internal_rules.length === 1 ? '' : 's' }} had no regulation behind {{ changes.removed_internal_rules.length === 1 ? 'it' : 'them' }}, so no
+                        obligation is affected.
+                    </div>
+                }
+            }
+        } @else if (tab === 'map') {
+            @if (loading && !map) {
+                <div class="text-center py-10 text-surface-500"><i class="pi pi-spin pi-spinner mr-1"></i>Loading the policy…</div>
+            } @else {
+                <div class="flex flex-col">
+                    @for (c of mapRows; track c.clause_id) {
+                        @if (c.status === 'heading') {
+                            <div class="pt-3 pb-1 font-semibold text-surface-900 dark:text-surface-0" [style.padding-left]="indent(c)">{{ c.number }} {{ c.heading }}</div>
+                        } @else {
+                            <div class="py-2 border-b border-surface-100 dark:border-surface-800" [style.padding-left]="indent(c)">
+                                <div class="flex items-start gap-3" [ngClass]="c.duties.length ? 'cursor-pointer' : ''" (click)="toggle(c)">
+                                    <div class="flex-1 min-w-0">
+                                        @if (c.number || c.heading) {
+                                            <div class="text-sm font-semibold">{{ c.number }} {{ c.heading }}</div>
+                                        }
+                                        <div class="text-sm text-surface-700 dark:text-surface-200 whitespace-pre-line" [ngClass]="opened.has(c.clause_id) ? '' : 'line-clamp-2'">{{ c.text }}</div>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1 justify-end max-w-[40%] shrink-0">
+                                        @if (c.status === 'internal_rule') {
+                                            <p-tag value="Internal rule" severity="secondary" />
+                                        } @else {
+                                            @for (r of c.regulations; track r) {
+                                                <p-tag [value]="r" severity="info" styleClass="text-xs" />
+                                            }
+                                            <span class="text-xs text-surface-500 self-center"
+                                                >{{ c.duties.length }} obligation{{ c.duties.length === 1 ? '' : 's' }} <i class="pi text-xs" [ngClass]="opened.has(c.clause_id) ? 'pi-chevron-up' : 'pi-chevron-down'"></i
+                                            ></span>
+                                        }
+                                    </div>
+                                </div>
+                                @if (opened.has(c.clause_id)) {
+                                    <div class="mt-2 flex flex-col gap-2">
+                                        @for (d of c.duties; track $index) {
+                                            <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800 text-sm">
+                                                <div class="flex flex-wrap items-center gap-2 mb-1">
+                                                    @if (d.verdict) {
+                                                        <p-tag [value]="d.verdict.replace('_', ' ')" [severity]="verdictTone[d.verdict] ?? 'secondary'" />
+                                                    }
+                                                    <span class="text-xs text-surface-500">{{ roleText[d.role] ?? d.role }}</span>
+                                                    <a [routerLink]="['/policy/regulation-checks', d.regulation_check]" class="text-xs text-primary hover:underline ml-auto"><i class="pi pi-book text-xs mr-1"></i>{{ d.regulation }}</a>
+                                                </div>
+                                                <div class="text-surface-900 dark:text-surface-0">{{ d.text }}</div>
+                                                @if (d.quote) {
+                                                    <div class="italic text-surface-600 dark:text-surface-300 border-l-2 border-green-400 pl-2 mt-1">"{{ d.quote }}"</div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    } @empty {
+                        <div class="text-center py-10 text-surface-500">{{ check && isRunning(check.status) ? 'The map appears when the obligations are judged.' : 'Nothing here.' }}</div>
+                    }
+                </div>
+            }
+        } @else if (tab === 'by_regulation') {
+            <p-table [value]="check?.policy_summary?.regulations ?? []" styleClass="mt-4">
+                <ng-template #header>
+                    <tr>
+                        <th>Regulation</th>
+                        <th class="text-right">Obligations</th>
+                        <th class="text-right">Covered</th>
+                        <th class="text-right">Partly</th>
+                        <th class="text-right">Missing</th>
+                        <th class="text-right">Different</th>
+                        <th class="text-right">Out of scope</th>
+                    </tr>
+                </ng-template>
+                <ng-template #body let-r>
+                    <tr>
+                        <td>
+                            <a [routerLink]="['/policy/regulation-checks', r.check_id]" class="text-primary hover:underline font-semibold">{{ r.title }}</a>
+                        </td>
+                        <td class="text-right">{{ r.duties }}</td>
+                        <td class="text-right text-green-600">{{ r.verdicts['covered'] ?? 0 }}</td>
+                        <td class="text-right">{{ r.verdicts['partial'] ?? 0 }}</td>
+                        <td class="text-right text-orange-500">{{ r.verdicts['gap'] ?? 0 }}</td>
+                        <td class="text-right text-red-500">{{ r.verdicts['conflict'] ?? 0 }}</td>
+                        <td class="text-right">{{ r.verdicts['out_of_scope'] ?? 0 }}</td>
+                    </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                    <tr>
+                        <td colspan="7" class="text-center py-10 text-surface-500">{{ check && isRunning(check.status) ? 'Counts appear when the obligations are judged.' : 'Nothing here.' }}</td>
+                    </tr>
+                </ng-template>
+            </p-table>
+        } @else if (tab === 'fix') {
+            <p-table [value]="rows" [lazy]="true" (onLazyLoad)="onPage($event)" [loading]="loading" [rowHover]="true" [paginator]="(page?.total ?? 0) > pageSize" [rows]="pageSize" [first]="first" [totalRecords]="page?.total ?? 0">
+                <ng-template #header>
+                    <tr>
+                        <th style="width: 5rem">Priority</th>
+                        <th>Problem</th>
+                        <th style="width: 16rem">Owner</th>
+                        <th style="width: 7rem">Due</th>
+                    </tr>
+                </ng-template>
+                <ng-template #body let-f>
+                    <tr class="cursor-pointer" (click)="open(f)">
+                        <td><p-tag [value]="f.priority ?? '–'" [severity]="priorityTone(f.priority)" /></td>
+                        <td>
+                            <div class="flex items-start gap-2">
+                                <p-tag [value]="kindText[f.kind]" [severity]="kindTone[f.kind]" styleClass="shrink-0" />
+                                <span class="text-surface-900 dark:text-surface-0 line-clamp-2">{{ f.problem }}</span>
+                            </div>
+                            <div class="text-xs text-surface-500 mt-1 flex flex-wrap gap-x-2">
+                                <span
+                                    ><i class="pi pi-file text-xs mr-1"></i>{{ f.where?.document }}
+                                    @if (f.where?.section) {
+                                        · {{ f.where?.section }}
+                                    }
+                                </span>
+                                <span>· {{ f.where?.change }}</span>
+                                @if (f.requirements > 1) {
+                                    <span>· {{ f.requirements }} obligations</span>
+                                }
+                                @if (f.suggestion_status === 'manual_needed') {
+                                    <span class="text-orange-500">· Needs your text</span>
+                                }
+
+                                @if (f.decision) {
+                                    <span class="text-green-600">· {{ f.decision === 'accept' ? 'Accepted' : f.decision === 'edit' ? 'Own text' : 'Overridden' }}</span>
+                                }
+                            </div>
+                        </td>
+                        <td class="text-sm">
+                            {{ f.owner ?? 'Not assigned' }}
+                            @if (!f.owner_assigned) {
+                                <div class="text-xs text-surface-500">Proposed</div>
+                            }
+                        </td>
+                        <td class="text-sm">{{ f.due_date ? (f.due_date | date: 'd MMM y') : '–' }}</td>
+                    </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                    <tr>
+                        <td colspan="4" class="text-center py-10 text-surface-500">{{ check && isRunning(check.status) ? 'Problems appear here as they are found.' : 'Nothing to fix.' }}</td>
+                    </tr>
+                </ng-template>
+            </p-table>
+        } @else {
+            <p-table [value]="requirements" [lazy]="true" (onLazyLoad)="onPage($event)" [loading]="loading" [paginator]="(page?.total ?? 0) > pageSize" [rows]="pageSize" [first]="first" [totalRecords]="page?.total ?? 0">
+                <ng-template #header>
+                    <tr>
+                        <th style="width: 45%">Regulation says</th>
+                        <th>{{ tab === 'covered' ? 'Where this policy covers it' : 'Why it is out of scope' }}</th>
+                    </tr>
+                </ng-template>
+                <ng-template #body let-r>
+                    <tr class="align-top">
+                        <td>
+                            <div class="text-surface-900 dark:text-surface-0">{{ r.text }}</div>
+                            @if (r.reference) {
+                                <div class="text-xs text-surface-500 mt-1">{{ r.reference }}</div>
+                            }
+                        </td>
+                        <td class="text-sm">
+                            @if (tab === 'covered') {
+                                @for (p of r.proof; track $index) {
+                                    <div class="mb-2">
+                                        <div class="font-semibold">
+                                            <i class="pi pi-file text-xs mr-1"></i>{{ p.document }}
+                                            @if (p.section) {
+                                                · {{ p.section }}
+                                            }
+                                        </div>
+                                        @if (p.quote) {
+                                            <div class="italic text-surface-600 dark:text-surface-300 border-l-2 border-green-400 pl-2 mt-1">"{{ p.quote }}"</div>
+                                        }
+                                    </div>
+                                } @empty {
+                                    <div class="text-surface-500">{{ r.reason }}</div>
+                                }
+                            } @else {
+                                <div class="text-surface-600 dark:text-surface-300">{{ r.reason }}</div>
+                            }
+                        </td>
+                    </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                    <tr>
+                        <td colspan="2" class="text-center py-10 text-surface-500">Nothing here.</td>
+                    </tr>
+                </ng-template>
+            </p-table>
+        }
+    </div>
+</div>

@@ -1,0 +1,45 @@
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <!-- Original pages -->
+    <div #pagesPanel class="xl:col-span-5 relative rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-950 p-3 overflow-auto" [style.height]="height">
+        <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Original · {{ detail.document.file_name }}</div>
+        @if (pagesLoading) {
+            <div class="flex items-center gap-2 text-sm text-surface-500 py-8 justify-center"><i class="pi pi-spin pi-spinner"></i>Preparing page previews…</div>
+        } @else if (!pageNumbers.length) {
+            <div class="text-sm text-surface-500 py-8 text-center">Page previews are not available for this file.</div>
+        }
+        @for (page of pageNumbers; track page) {
+            <div class="mb-3 relative" [attr.data-page]="page">
+                <div class="text-xs text-surface-400 mb-1">Page {{ page }}</div>
+                <div class="relative" data-page-image>
+                    <img [src]="pageUrl(page)" loading="lazy" [alt]="'Page ' + page" class="w-full block border border-surface-200 dark:border-surface-700 bg-white" />
+                    <!-- located clause, in the theme's primary colour -->
+                    @for (r of regionsOn(page); track $index) {
+                        <div
+                            class="absolute pointer-events-none rounded border-2 border-primary"
+                            style="background: color-mix(in srgb, var(--p-primary-color) 22%, transparent)"
+                            [style.left.%]="r.x0 * 100"
+                            [style.top.%]="r.y0 * 100"
+                            [style.width.%]="(r.x1 - r.x0) * 100"
+                            [style.height.%]="(r.y1 - r.y0) * 100"
+                        ></div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Clause tree -->
+    <div class="xl:col-span-7 flex flex-col" [style.height]="height">
+        <div class="flex justify-end gap-1 pb-1">
+            <p-button label="Expand all" icon="pi pi-angle-double-down" severity="secondary" [text]="true" size="small" (onClick)="expandAll(true)" />
+            <p-button label="Collapse all" icon="pi pi-angle-double-up" severity="secondary" [text]="true" size="small" (onClick)="expandAll(false)" />
+        </div>
+        <div class="flex-1 overflow-auto pr-1">
+            @for (clause of clauses; track clause.clause_id) {
+                <app-pc-clause-node [clause]="clause" [editingId]="editingId" [busyId]="busyId" [collapsed]="collapsed" [locatedId]="locatedId" [pages]="pageInfo?.clause_pages ?? {}" [editable]="editable" (action)="onAction($event)" />
+            } @empty {
+                <div class="text-center text-surface-500 py-12">No clauses were found in this document.</div>
+            }
+        </div>
+    </div>
+</div>

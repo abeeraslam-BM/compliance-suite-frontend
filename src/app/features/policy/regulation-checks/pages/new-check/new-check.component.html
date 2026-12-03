@@ -1,0 +1,364 @@
+<div class="flex flex-col gap-4">
+    <div class="card mb-0">
+        <h1 class="text-2xl font-semibold mb-1">New Regulation Check</h1>
+        <p class="text-surface-500 dark:text-surface-400 m-0">Add the regulation, then tick which policies and procedures to check it against.</p>
+    </div>
+
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <!-- 1 · Regulation -->
+        <div class="card mb-0 flex flex-col gap-5">
+            <div class="text-lg font-semibold text-surface-900 dark:text-surface-0">1 · Regulation</div>
+
+            <p-selectbutton [options]="modes" [ngModel]="mode" (ngModelChange)="setMode($event)" optionLabel="label" optionValue="value" [allowEmpty]="false" />
+            @if (mode === 'uc2') {
+                <!-- D127: a regulation from the regulatory library; its accepted obligations are used, else step 3 finds them -->
+                @if (libPicked; as p) {
+                    <div class="p-3 rounded-lg border border-primary bg-primary-50 dark:bg-primary-500/10 flex items-start gap-3">
+                        <i class="pi pi-check-circle text-primary mt-1"></i>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-semibold text-surface-900 dark:text-surface-0">{{ p.title }}</div>
+                            <div class="text-xs text-surface-500 mt-0.5">
+                                @if (p.obligations) {
+                                    {{ p.obligations }} obligations ·
+                                }
+                                {{ p.key }}
+                            </div>
+                        </div>
+                        <a class="text-sm text-primary cursor-pointer hover:underline" (click)="libPicked = null">Change</a>
+                    </div>
+                }
+                <div class="flex flex-wrap items-center gap-1 text-sm">
+                    <a class="text-primary cursor-pointer hover:underline" (click)="openRoot()">Regulatory library</a>
+                    @for (c of libPath; track c.id; let last = $last) {
+                        <i class="pi pi-angle-right text-xs text-surface-400"></i>
+                        @if (last) {
+                            <span class="font-semibold">{{ c.title }}</span>
+                        } @else {
+                            <a class="text-primary cursor-pointer hover:underline" (click)="openCrumb(c)">{{ c.title }}</a>
+                        }
+                    }
+                </div>
+                <input pInputText [(ngModel)]="libSearch" placeholder="Search in this list" class="w-full" />
+                <div class="flex flex-col gap-2 max-h-[28rem] overflow-auto">
+                    @if (libLoading) {
+                        <div class="text-sm text-surface-500 py-4 text-center"><i class="pi pi-spin pi-spinner mr-1"></i>Loading from the regulatory library…</div>
+                    }
+                    @if (libError) {
+                        <div class="text-sm text-red-500"><i class="pi pi-exclamation-circle mr-1"></i>{{ libError }}</div>
+                    }
+                    @if (!libLoading) {
+                        @for (f of shownLibFolders; track f.id) {
+                            <div class="p-3 rounded-lg border border-surface-200 dark:border-surface-700 flex items-center gap-3 cursor-pointer hover:border-primary" (click)="openFolder(f)">
+                                <i class="pi pi-folder text-orange-400"></i>
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-surface-900 dark:text-surface-0">{{ f.title }}</div>
+                                    @if (f.note) {
+                                        <div class="text-xs text-surface-500">{{ f.note }}</div>
+                                    }
+                                </div>
+                                <i class="pi pi-angle-right text-surface-400"></i>
+                            </div>
+                        }
+                        @for (r of shownLibRegulations; track r.id) {
+                            <label
+                                class="p-3 rounded-lg border flex items-start gap-3 select-none"
+                                [ngClass]="[libPicked?.id === r.id ? 'border-primary bg-primary-50 dark:bg-primary-500/10' : 'border-surface-200 dark:border-surface-700', r.ready ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed']"
+                            >
+                                <p-radiobutton name="lib" [value]="r.id" [ngModel]="libPicked?.id" (ngModelChange)="pickRegulation(r)" [disabled]="!r.ready" />
+                                <div class="flex-1 min-w-0">
+                                    <div class="font-semibold text-surface-900 dark:text-surface-0">{{ r.title }}</div>
+                                    <div class="text-xs text-surface-500 mt-0.5">
+                                        {{ r.key }}
+                                        @if (r.summary) {
+                                            · {{ r.summary }}
+                                        }
+                                    </div>
+                                </div>
+                                @if (!r.has_text) {
+                                    <p-tag value="No text" severity="secondary" />
+                                } @else if (r.obligations) {
+                                    <p-tag [value]="r.obligations + ' obligations'" severity="success" />
+                                } @else {
+                                    <p-tag value="Obligations found" severity="info" />
+                                }
+                            </label>
+                        }
+                        @if (!libError && !shownLibFolders.length && !shownLibRegulations.length) {
+                            <div class="text-sm text-surface-500 py-4 text-center">Nothing here matches.</div>
+                        }
+                    }
+                </div>
+            } @else {
+                @if (mode === 'version') {
+                    <div class="flex flex-col gap-2">
+                        <label for="versionOf" class="font-semibold">Regulation to update <span class="text-red-500">*</span></label>
+                        <p-select
+                            inputId="versionOf"
+                            [options]="regulations"
+                            optionLabel="title"
+                            optionValue="check_id"
+                            [ngModel]="versionOf"
+                            (ngModelChange)="pickVersion($event)"
+                            [filter]="true"
+                            filterBy="title,regulator"
+                            placeholder="Choose the regulation this replaces"
+                            appendTo="body"
+                            styleClass="w-full"
+                        >
+                            <ng-template #item let-r>
+                                <div>
+                                    <div>{{ r.title }}</div>
+                                    <div class="text-xs text-surface-500">{{ r.regulator }} · version {{ r.version }} · {{ r.created_at | date: 'd MMM y, HH:mm' }} · {{ r.source }}</div>
+                                </div>
+                            </ng-template>
+                        </p-select>
+                        <div class="text-xs text-surface-500">Add the new version's text or files below. Title, regulator and scope come from the last version and can be changed.</div>
+                    </div>
+                }
+
+                <div class="flex flex-col gap-2">
+                    <label for="description" class="font-semibold">Regulation text</label>
+                    <textarea pTextarea id="description" [(ngModel)]="description" rows="4" class="w-full" placeholder="Paste the regulation's text or summary (optional if you add files)"></textarea>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <span class="font-semibold">Files</span>
+                    <div
+                        class="border-2 border-dashed rounded-lg p-5 text-center cursor-pointer transition-colors"
+                        [ngClass]="dragging ? 'border-primary bg-primary-50 dark:bg-primary-900/20' : 'border-surface-300 dark:border-surface-600'"
+                        (click)="picker.click()"
+                        (dragover)="$event.preventDefault(); dragging = true"
+                        (dragleave)="dragging = false"
+                        (drop)="onDrop($event)"
+                    >
+                        <i class="pi pi-upload text-2xl text-surface-400 mb-2 block"></i>
+                        <div class="text-surface-700 dark:text-surface-200">Drop PDF or Word files here, or click to choose</div>
+                        <div class="text-xs text-surface-500 mt-1">You can add several files</div>
+                        <input #picker type="file" accept=".pdf,.docx,.doc" multiple class="hidden" (change)="onPick(picker)" />
+                    </div>
+                    @if (files.length) {
+                        <div class="flex flex-wrap gap-2">
+                            @for (f of files; track f.name + f.size) {
+                                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-border bg-surface-100 dark:bg-surface-800 text-sm">
+                                    <i class="pi" [ngClass]="f.name.toLowerCase().endsWith('.pdf') ? 'pi-file-pdf text-red-500' : 'pi-file-word text-blue-500'"></i>
+                                    {{ f.name }}
+                                    <i class="pi pi-times text-xs cursor-pointer text-surface-500 hover:text-surface-900" (click)="remove(f)"></i>
+                                </span>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="flex flex-col gap-2">
+                        <label for="title" class="font-semibold">Title <span class="text-red-500">*</span></label>
+                        <input pInputText id="title" [(ngModel)]="title" placeholder="e.g. Critical Systems Cybersecurity Controls" />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="regulator" class="font-semibold">Regulator <span class="text-red-500">*</span></label>
+                        <p-select inputId="regulator" [options]="regulators" optionLabel="name" optionValue="name" [(ngModel)]="regulator" [editable]="true" placeholder="Choose or type a regulator" appendTo="body" styleClass="w-full">
+                            <ng-template #item let-r>
+                                <div>
+                                    {{ r.name }} <span class="text-xs text-surface-500">{{ r.country }}</span>
+                                </div>
+                            </ng-template>
+                        </p-select>
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="effective" class="font-semibold">Effective date <span class="text-surface-500 font-normal text-sm">(optional)</span></label>
+                        <p-datepicker inputId="effective" [(ngModel)]="effectiveDate" dateFormat="dd M yy" [showIcon]="true" [showClear]="true" appendTo="body" styleClass="w-full" />
+                    </div>
+                    <div class="flex flex-col gap-2">
+                        <label for="issued" class="font-semibold">Issued on <span class="text-surface-500 font-normal text-sm">(optional)</span></label>
+                        <p-datepicker inputId="issued" [(ngModel)]="issuedOn" dateFormat="dd M yy" [showIcon]="true" [showClear]="true" appendTo="body" styleClass="w-full" />
+                    </div>
+                </div>
+                <div class="text-xs text-surface-500 -mt-3">Dates left empty are read from the regulation itself, if present.</div>
+
+                <div class="flex flex-col gap-2 pt-3 border-t border-surface-200 dark:border-surface-700">
+                    <span class="font-semibold">Requirements you already have <span class="text-surface-500 font-normal text-sm">(optional)</span></span>
+                    <div class="text-xs text-surface-500 -mt-1">An Excel or CSV list in any layout (you confirm which column is which), or rows typed here. Each is linked to the regulation's text and checked.</div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p-button label="Add a file" icon="pi pi-file-excel" severity="secondary" [outlined]="true" size="small" (onClick)="reqPicker.click()" />
+                        <input #reqPicker type="file" accept=".xlsx,.csv" class="hidden" (change)="onRequirementsFile(reqPicker)" />
+                        @if (requirementsFile) {
+                            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-border bg-surface-100 dark:bg-surface-800 text-sm">
+                                <i class="pi pi-file-excel text-green-600"></i>{{ requirementsFile.name }}
+                                <i class="pi pi-times text-xs cursor-pointer text-surface-500" (click)="clearRequirementsFile()"></i>
+                            </span>
+                        }
+                        <p-button label="Type a requirement" icon="pi pi-plus" [text]="true" size="small" (onClick)="addRow()" />
+                    </div>
+                    <div class="flex flex-wrap gap-4 text-xs">
+                        <a class="text-primary hover:underline" [href]="templateUrl" download="requirements_template.xlsx"><i class="pi pi-download mr-1 text-xs"></i>Download template</a>
+                        <a class="text-primary hover:underline cursor-pointer" (click)="openMappings()"><i class="pi pi-table mr-1 text-xs"></i>Column mapping</a>
+                    </div>
+
+                    @if (requirementsFile && previewLoading) {
+                        <div class="text-sm text-surface-500"><i class="pi pi-spin pi-spinner mr-2"></i>Reading the file…</div>
+                    }
+                    @if (requirementsFile && preview && !previewLoading) {
+                        <div class="border border-surface-200 dark:border-surface-700 rounded-border p-3 flex flex-col gap-3">
+                            <div class="flex flex-wrap items-center gap-2 text-sm">
+                                <span class="font-semibold">How we read {{ preview.file }}</span>
+                                @if (preview.template) {
+                                    <p-tag value="template" severity="success" />
+                                } @else if (usingSaved) {
+                                    <p-tag value="using your saved mapping" severity="success" />
+                                } @else if (!mappingConfirmed) {
+                                    <p-tag value="please check and confirm" severity="warn" />
+                                } @else {
+                                    <p-tag value="confirmed · will be saved" severity="info" />
+                                }
+                                <span class="text-surface-500 ml-auto">{{ preview.rows }} row{{ preview.rows === 1 ? '' : 's' }}</span>
+                            </div>
+                            <label class="flex items-center gap-2 text-sm cursor-pointer select-none"> <p-checkbox [binary]="true" [ngModel]="header" (onChange)="loadPreview(!header)" />The first row holds column headings </label>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                @for (r of roles; track r.role) {
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-24 text-sm"
+                                            >{{ r.label }}
+                                            @if (r.required) {
+                                                <span class="text-red-500">*</span>
+                                            }
+                                        </span>
+                                        <p-select [options]="columnOptions" optionLabel="label" optionValue="value" [ngModel]="mapping[r.role] ?? null" (ngModelChange)="setRole(r.role, $event)" appendTo="body" styleClass="flex-1" size="small" />
+                                    </div>
+                                }
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs">
+                                    <thead>
+                                        <tr class="text-left text-surface-500">
+                                            @for (r of shownRoles; track r.role) {
+                                                <th class="py-1 pr-3 font-semibold">{{ r.label }}</th>
+                                            }
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (row of previewRows; track $index) {
+                                            <tr class="border-t border-surface-100 dark:border-surface-800 align-top">
+                                                @for (r of shownRoles; track r.role) {
+                                                    <td class="py-1 pr-3" [ngClass]="r.role === 'text' ? 'max-w-96' : 'whitespace-nowrap'">{{ row[r.role] || '—' }}</td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            @if (!mappingConfirmed) {
+                                <div class="flex items-center gap-2">
+                                    <p-button label="Looks right — confirm" icon="pi pi-check" size="small" [disabled]="!mapping.text" (onClick)="confirmMapping()" />
+                                    <span class="text-xs text-surface-500">Saved for files with these columns; next time it is read without asking.</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    @if (hasOwnRequirements) {
+                        <div class="flex flex-col gap-2 text-sm mt-1">
+                            <label class="flex items-center gap-2 cursor-pointer"><p-radiobutton name="fill" [value]="false" [(ngModel)]="fillUncovered" />Check only my requirements</label>
+                            <label class="flex items-center gap-2 cursor-pointer"><p-radiobutton name="fill" [value]="true" [(ngModel)]="fillUncovered" />Also find requirements in the parts of the regulation my list doesn't cover</label>
+                        </div>
+                    }
+                    @for (r of requirementRows; track $index; let i = $index) {
+                        <div class="flex gap-2 items-start">
+                            <textarea pTextarea [(ngModel)]="r.text" rows="2" class="flex-1" placeholder="Requirement"></textarea>
+                            <input pInputText [(ngModel)]="r.reference" class="w-32" placeholder="Article" />
+                            <p-button icon="pi pi-times" severity="secondary" [text]="true" (onClick)="removeRow(i)" ariaLabel="Remove" />
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- 2 · Check against: department → documents, as in the coverage scan's regulator tree -->
+        <div class="card mb-0 flex flex-col gap-3">
+            <div class="flex justify-between items-center">
+                <div class="text-lg font-semibold text-surface-900 dark:text-surface-0">2 · Check against <span class="text-red-500">*</span></div>
+                @if (chosen.size) {
+                    <a class="text-sm text-primary cursor-pointer hover:underline" (click)="chosen.clear()">Clear ({{ chosen.size }})</a>
+                }
+            </div>
+            <div class="text-sm text-surface-500 -mt-2">Tick a department for all its policies and procedures, or pick documents within it.</div>
+
+            <div class="flex flex-wrap items-center gap-3 pb-3 border-b border-surface-200 dark:border-surface-700">
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <p-checkbox [binary]="true" [ngModel]="state(documents) === 'all'" [indeterminate]="state(documents) === 'some'" (onChange)="toggleGroup(documents)" />
+                    <span class="font-semibold text-surface-900 dark:text-surface-0">All policies and procedures</span>
+                </label>
+                <input pInputText type="text" [(ngModel)]="docSearch" placeholder="Search department or document" class="ml-auto w-full md:w-64" />
+            </div>
+
+            <div class="flex flex-col gap-4">
+                @for (g of shownGroups; track g.department) {
+                    <div>
+                        <label class="flex items-center gap-2 py-1 cursor-pointer select-none">
+                            <p-checkbox [binary]="true" [ngModel]="state(g.documents) === 'all'" [indeterminate]="state(g.documents) === 'some'" (onChange)="toggleGroup(g.documents)" />
+                            <span class="font-semibold text-surface-900 dark:text-surface-0">{{ g.department }}</span>
+                            <span class="text-xs text-surface-500">({{ g.documents.length }})</span>
+                        </label>
+                        <div class="ml-7 mt-1 flex flex-col gap-1 border-l border-surface-200 dark:border-surface-700 pl-3">
+                            @for (d of g.documents; track d.document_id) {
+                                <label
+                                    class="flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer select-none transition-colors"
+                                    [ngClass]="chosen.has(d.document_id) ? 'bg-primary-50 dark:bg-primary-500/10' : 'hover:bg-surface-50 dark:hover:bg-surface-800'"
+                                >
+                                    <p-checkbox [binary]="true" [ngModel]="chosen.has(d.document_id)" (onChange)="toggleDoc(d)" />
+                                    <span class="text-surface-900 dark:text-surface-0">{{ d.title }}</span>
+                                    <span class="text-xs text-surface-500 ml-auto">{{ d.doc_type || 'policy' | titlecase }}</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                } @empty {
+                    <div class="text-sm text-surface-500 py-6 text-center">{{ documents.length ? 'Nothing matches the search.' : 'No published policies yet. Publish one from the library first.' }}</div>
+                }
+            </div>
+
+            <div class="text-sm pt-3 border-t border-surface-200 dark:border-surface-700">
+                <span class="text-surface-500">Will check:</span> <span class="font-semibold">{{ scopeLabel }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="card mb-0 flex flex-wrap items-center justify-end gap-2 !py-4">
+        @if (error) {
+            <div class="text-red-500 text-sm mr-auto"><i class="pi pi-exclamation-circle mr-1"></i>{{ error }}</div>
+        }
+        <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="cancel()" />
+        <p-button label="Start check" icon="pi pi-play" [loading]="saving" [disabled]="!canStart" (onClick)="start()" />
+    </div>
+
+    <!-- Saved column mappings: edit or delete -->
+    <p-dialog header="Column mapping" [(visible)]="showMappings" [modal]="true" [style]="{ width: '56rem' }" [breakpoints]="{ '960px': '95vw' }" appendTo="body">
+        <div class="text-sm text-surface-500 mb-3">How files with these column headings are read. A file with other headings shows a preview to confirm.</div>
+        @for (m of savedMappings; track m.mapping_id) {
+            <div class="border border-surface-200 dark:border-surface-700 rounded-border p-3 mb-3 flex flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="font-semibold">{{ m.headings.columns.join(' · ') }}</span>
+                    <span class="text-xs text-surface-500 ml-auto">used {{ m.used_count }}× · changed by {{ m.updated_by || m.created_by || 'unknown' }}, {{ m.updated_at | date: 'd MMM y, HH:mm' }}</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    @for (r of roles; track r.role) {
+                        <div class="flex items-center gap-2">
+                            <span class="w-24 text-sm"
+                                >{{ r.label }}
+                                @if (r.required) {
+                                    <span class="text-red-500">*</span>
+                                }
+                            </span>
+                            <p-select [options]="mappingOptions(m)" optionLabel="label" optionValue="value" [(ngModel)]="editing[m.mapping_id][r.role]" appendTo="body" styleClass="flex-1" size="small" />
+                        </div>
+                    }
+                </div>
+                <div class="flex justify-end gap-2">
+                    <p-button label="Delete" icon="pi pi-trash" severity="danger" [text]="true" size="small" (onClick)="deleteSaved(m)" />
+                    <p-button label="Save" icon="pi pi-check" size="small" [disabled]="!editing[m.mapping_id].text" (onClick)="saveEdit(m)" />
+                </div>
+            </div>
+        } @empty {
+            <div class="text-sm text-surface-500 py-6 text-center">No saved mappings yet. They are saved when you confirm how a file is read.</div>
+        }
+    </p-dialog>
+</div>

@@ -1,0 +1,361 @@
+<div class="flex flex-col gap-4">
+    <div class="card mb-0">
+        <h1 class="text-2xl font-semibold mb-1">Configuration</h1>
+        <p class="text-surface-500 dark:text-surface-400 m-0 max-w-3xl">Models, severity and priority, your organisation, reviews and alerts, document types.</p>
+    </div>
+
+    <div class="card mb-0">
+        <p-tabs [(value)]="tab" scrollable>
+            <p-tablist>
+                <p-tab value="models"><i class="pi pi-microchip-ai mr-2"></i>Models</p-tab>
+                <p-tab value="severity"><i class="pi pi-sliders-h mr-2"></i>Severity and priority</p-tab>
+                <p-tab value="organisation"><i class="pi pi-building mr-2"></i>Organisation</p-tab>
+                <p-tab value="reviews"><i class="pi pi-bell mr-2"></i>Reviews and alerts</p-tab>
+                <p-tab value="documents"><i class="pi pi-folder mr-2"></i>Document types</p-tab>
+                <p-tab value="report"><i class="pi pi-file-pdf mr-2"></i>Report</p-tab>
+            </p-tablist>
+        </p-tabs>
+
+        <div class="pt-5">
+            @if (tab === 'severity') {
+                <app-pc-scoring-settings />
+            } @else if (loading) {
+                <div class="flex items-center justify-center gap-2 py-16 text-surface-500"><i class="pi pi-spin pi-spinner"></i>Loading the settings…</div>
+            } @else if (values && settings) {
+                @if (error) {
+                    <p-message severity="error" [text]="error" styleClass="mb-4 w-full" />
+                }
+                @if (saved) {
+                    <p-message severity="success" [text]="saved" styleClass="mb-4 w-full" />
+                }
+
+                @switch (tab) {
+                    @case ('models') {
+                        <div class="text-sm text-surface-500 mb-3">The model used for each job. Only models we have tested are offered.</div>
+                        <div class="max-w-3xl">
+                            @for (s of settings.steps; track s.step) {
+                                <div class="flex flex-wrap items-center justify-between gap-4 py-2 border-b border-surface-100 dark:border-surface-800">
+                                    <span class="text-sm">{{ s.label }}</span>
+                                    <p-select
+                                        [options]="modelOptions"
+                                        optionLabel="label"
+                                        optionValue="value"
+                                        [(ngModel)]="values.models[s.step]"
+                                        [showClear]="s.optional"
+                                        [placeholder]="s.optional ? 'Off' : 'Choose a model'"
+                                        appendTo="body"
+                                        styleClass="w-72 max-w-full"
+                                    />
+                                </div>
+                            }
+                        </div>
+
+                        <div class="text-xs uppercase tracking-wide text-surface-500 mt-8 mb-2">Tested models</div>
+                        <div class="text-sm text-surface-500 mb-3 max-w-3xl">Open-weight models that did well on our own test sets.</div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm max-w-3xl">
+                                <thead>
+                                    <tr class="text-left text-surface-500 border-b border-surface-200 dark:border-surface-700">
+                                        <th class="py-2 pr-3 font-medium">Model</th>
+                                        <th class="py-2 pr-3 font-medium">Size</th>
+                                        <th class="py-2 pr-3 font-medium">Licence</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (m of settings.models; track m.value) {
+                                        <tr class="border-b border-surface-100 dark:border-surface-800 align-top">
+                                            <td class="py-2 pr-3">
+                                                <div class="font-medium">{{ m.label }}</div>
+                                                @if (m.tested?.role) {
+                                                    <div class="text-xs text-primary">{{ m.tested!.role }}</div>
+                                                }
+                                            </td>
+                                            <td class="py-2 pr-3">{{ m.tested?.size || '—' }}</td>
+                                            <td class="py-2 pr-3">{{ m.tested?.licence || '—' }}</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    @case ('organisation') {
+                        <div class="text-sm text-surface-500 mb-3">Used to decide which obligations apply to you, and in the wording of suggested fixes. Leave a field empty and it is worked out from your policies.</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 max-w-4xl">
+                            <div class="flex flex-col gap-2">
+                                <label for="orgName" class="font-medium text-sm">Name used in your documents</label>
+                                <input pInputText id="orgName" [(ngModel)]="values.organisation.name_in_documents" placeholder="e.g. the Bank" />
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <label for="orgType" class="font-medium text-sm">Type of organisation</label>
+                                <input pInputText id="orgType" [(ngModel)]="values.organisation.organisation_type" placeholder="e.g. commercial bank" />
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <label for="orgCountry" class="font-medium text-sm">Country</label>
+                                <input pInputText id="orgCountry" [(ngModel)]="values.organisation.country" />
+                            </div>
+                            <div class="flex flex-col gap-2 md:col-span-2">
+                                <label for="orgRoles" class="font-medium text-sm">Roles your organisation holds</label>
+                                <textarea pTextarea id="orgRoles" [(ngModel)]="roles" rows="4" class="w-full" placeholder="One per line"></textarea>
+                            </div>
+                        </div>
+                    }
+                    @case ('reviews') {
+                        <div class="max-w-3xl flex flex-col">
+                            <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                <div>
+                                    <div class="text-sm font-medium">Require a reason when someone disagrees with a finding</div>
+                                </div>
+                                <p-toggleswitch [(ngModel)]="values.reviews.reason_required" />
+                            </div>
+                            <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                <div>
+                                    <div class="text-sm font-medium">Alert when the model service has been unavailable for</div>
+                                    <div class="text-xs text-surface-500">Minutes. The check waits and continues by itself.</div>
+                                </div>
+                                <p-inputnumber [(ngModel)]="values.alerts.alert_after_minutes" [min]="1" [max]="1440" [showButtons]="true" inputStyleClass="w-20" />
+                            </div>
+                            <div class="flex items-center justify-between gap-4 py-3">
+                                <div>
+                                    <div class="text-sm font-medium">Fail a check if the model service is unavailable for</div>
+                                    <div class="text-xs text-surface-500">Hours.</div>
+                                </div>
+                                <p-inputnumber [(ngModel)]="values.alerts.wait_max_hours" [min]="1" [max]="168" [showButtons]="true" inputStyleClass="w-20" />
+                            </div>
+                            @if (values.uc2; as u) {
+                                <div class="flex items-center justify-between gap-4 py-3 border-t border-surface-100 dark:border-surface-800">
+                                    <div>
+                                        <div class="text-sm font-medium">Look for new or changed regulations in the regulatory library every</div>
+                                        <div class="text-xs text-surface-500">Hours. They are listed under Regulation checks for someone to start; none starts by itself.</div>
+                                    </div>
+                                    <p-inputnumber [(ngModel)]="u.watch_hours" [min]="1" [max]="720" [showButtons]="true" inputStyleClass="w-20" />
+                                </div>
+                            }
+                        </div>
+                    }
+                    @case ('documents') {
+                        @if (values.documents; as docs) {
+                            <div class="text-sm text-surface-500 mb-3 max-w-4xl">
+                                The kinds of document your organisation keeps. Every document's type is picked from this list, and checks use it to decide what each document can prove and where a fix can go.
+                            </div>
+                            <div class="max-w-4xl flex flex-col mb-6">
+                                <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                    <div>
+                                        <div class="text-sm font-medium">Guidelines and training count as proof</div>
+                                        <div class="text-xs text-surface-500">On: they can show an obligation is partly met, never fully. Off: they are used in Ask only.</div>
+                                    </div>
+                                    <p-toggleswitch [(ngModel)]="docs.guidelines_count_as_proof" />
+                                </div>
+                                <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                    <div>
+                                        <div class="text-sm font-medium">Meeting minutes in checks</div>
+                                        <div class="text-xs text-surface-500">On: minutes support a finding (they show a rule is followed), never prove it alone. Off: Ask only.</div>
+                                    </div>
+                                    <p-toggleswitch [(ngModel)]="docs.minutes_in_checks" />
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="text-xs uppercase tracking-wide text-surface-500">Types</div>
+                                <p-button label="Add type" icon="pi pi-plus" size="small" [text]="true" (onClick)="addType()" />
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm min-w-[56rem]">
+                                    <thead>
+                                        <tr class="text-left text-surface-500 border-b border-surface-200 dark:border-surface-700">
+                                            <th class="py-2 pr-3 font-medium">Name</th>
+                                            <th class="py-2 pr-3 font-medium">Other names</th>
+                                            <th class="py-2 pr-3 font-medium">Counts as proof</th>
+                                            <th class="py-2 pr-3 font-medium">Answers</th>
+                                            <th class="py-2 pr-3 font-medium">Takes fixes</th>
+                                            <th class="py-2"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @for (t of docs.types; track $index; let i = $index) {
+                                            <tr class="border-b border-surface-100 dark:border-surface-800 align-top">
+                                                <td class="py-2 pr-3">
+                                                    <input pInputText [(ngModel)]="t.name" class="w-40" [attr.aria-label]="'Type name ' + (i + 1)" />
+                                                    @if (t.switch) {
+                                                        <div class="text-xs text-surface-500 mt-1 max-w-48">{{ switchLabels[t.switch] }}</div>
+                                                    }
+                                                </td>
+                                                <td class="py-2 pr-3">
+                                                    <input pInputText [(ngModel)]="also[i]" class="w-56" placeholder="Comma-separated" [attr.aria-label]="'Other names for ' + t.name" />
+                                                    <div class="text-xs text-surface-500 mt-1">Used to match the type read from a file</div>
+                                                </td>
+                                                <td class="py-2 pr-3">
+                                                    <p-select [options]="proofOptions" optionLabel="label" optionValue="value" [(ngModel)]="t.proof" appendTo="body" styleClass="w-60" />
+                                                </td>
+                                                <td class="py-2 pr-3">
+                                                    <p-multiselect [options]="answerOptions" optionLabel="label" optionValue="value" [(ngModel)]="t.answers" display="chip" appendTo="body" styleClass="w-64" placeholder="Choose" />
+                                                </td>
+                                                <td class="py-2 pr-3"><p-toggleswitch [(ngModel)]="t.receives_fixes" /></td>
+                                                <td class="py-2 text-right">
+                                                    <p-button icon="pi pi-trash" severity="secondary" [text]="true" [rounded]="true" [disabled]="docs.types.length < 2" (onClick)="removeType(i)" [ariaLabel]="'Remove ' + t.name" />
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="text-xs text-surface-500 mt-2">A type that isn't on this list is treated as Policy. Removing a type doesn't change documents already stored; their type shows as it was until someone picks a new one.</div>
+                        } @else {
+                            <div class="text-sm text-surface-500">This server doesn't offer document types yet.</div>
+                        }
+                    }
+                    @case ('report') {
+                        @if (values.report; as r) {
+                            <div class="text-sm text-surface-500 mb-3 max-w-3xl">The report a policy owner receives (Send to policy owner, Download report). What goes in is set here; how it looks is the Word template below.</div>
+                            <div class="max-w-3xl flex flex-col mb-8">
+                                <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                    <label class="text-sm font-medium" for="report-title">Report title</label>
+                                    <input pInputText id="report-title" [(ngModel)]="r.title" maxlength="200" class="w-80" />
+                                </div>
+                                <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                    <div>
+                                        <label class="text-sm font-medium" for="report-footer">Footer text</label>
+                                        <div class="text-xs text-surface-500">On every page, for example "Confidential".</div>
+                                    </div>
+                                    <input pInputText id="report-footer" [(ngModel)]="r.footer" maxlength="200" class="w-80" />
+                                </div>
+                                <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                    <label class="text-sm font-medium" for="report-findings">Findings in the report</label>
+                                    <p-select inputId="report-findings" [options]="reportFindingOptions" optionLabel="label" optionValue="value" [(ngModel)]="r.findings" appendTo="body" styleClass="w-80" />
+                                </div>
+                                @for (sec of reportSections; track sec.key) {
+                                    <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                        <div>
+                                            <div class="text-sm font-medium">{{ sec.label }}</div>
+                                            <div class="text-xs text-surface-500">{{ sec.help }}</div>
+                                        </div>
+                                        <p-toggleswitch [(ngModel)]="r.sections[sec.key]" />
+                                    </div>
+                                }
+                                <div class="flex items-center justify-between gap-4 py-3 border-b border-surface-100 dark:border-surface-800">
+                                    <div class="text-sm font-medium">The regulation's own words next to each obligation</div>
+                                    <p-toggleswitch [(ngModel)]="r.include_quotes" />
+                                </div>
+                                <div class="flex items-center justify-between gap-4 py-3">
+                                    <div>
+                                        <div class="text-sm font-medium">Covered obligations in the appendix</div>
+                                        <div class="text-xs text-surface-500">Every covered obligation with where the policy covers it. Makes the report much longer.</div>
+                                    </div>
+                                    <p-toggleswitch [(ngModel)]="r.include_covered" />
+                                </div>
+                            </div>
+
+                            <div class="max-w-3xl">
+                                <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Template</div>
+                                <div class="text-sm mb-3">
+                                    In use:
+                                    <span class="font-medium">
+                                        @if (activeTemplate; as t) {
+                                            {{ t.file_name }} (version {{ t.version }}, {{ t.uploaded_by }})
+                                        } @else {
+                                            the default template
+                                        }
+                                    </span>
+                                </div>
+                                <div class="text-sm text-surface-500 mb-3">
+                                    To change the layout, logo, fonts or wording: download the template, edit it in Word, and upload it. Keep the placeholders in double braces (listed below). A template is tried with sample data before it is saved.
+                                    Saved straight away, separately from the settings above.
+                                </div>
+                                <div class="flex flex-wrap gap-2 mb-3">
+                                    <p-button label="Download template in use" icon="pi pi-download" severity="secondary" [outlined]="true" size="small" (onClick)="downloadTemplate()" />
+                                    @if (activeTemplate) {
+                                        <p-button label="Download default" icon="pi pi-download" severity="secondary" [text]="true" size="small" (onClick)="downloadTemplate(0)" />
+                                    }
+                                    <input #templatePicker type="file" accept=".docx" class="hidden" (change)="uploadTemplate(templatePicker)" />
+                                    <p-button label="Upload new template" icon="pi pi-upload" size="small" [loading]="templateBusy" (onClick)="templatePicker.click()" />
+                                </div>
+                                @if (templateError) {
+                                    <p-message severity="error" [text]="templateError" styleClass="mb-3" />
+                                }
+                                @if (templateSaved) {
+                                    <p-message severity="success" [text]="templateSaved" styleClass="mb-3" />
+                                }
+                                @if (templateVersions.length) {
+                                    <p-table [value]="templateVersions" styleClass="mb-2">
+                                        <ng-template #header
+                                            ><tr>
+                                                <th>Version</th>
+                                                <th>File</th>
+                                                <th>Uploaded by</th>
+                                                <th>When</th>
+                                                <th></th></tr
+                                        ></ng-template>
+                                        <ng-template #body let-t>
+                                            <tr>
+                                                <td>{{ t.version }}</td>
+                                                <td>{{ t.file_name }}</td>
+                                                <td>{{ t.uploaded_by }}</td>
+                                                <td>{{ t.uploaded_at | date: 'd MMM y, HH:mm' }}</td>
+                                                <td class="text-right">
+                                                    @if (t.active) {
+                                                        <span class="text-xs text-surface-500">In use</span>
+                                                    } @else {
+                                                        <p-button label="Use" size="small" [text]="true" (onClick)="useTemplate(t.version)" />
+                                                    }
+                                                </td>
+                                            </tr>
+                                        </ng-template>
+                                    </p-table>
+                                    @if (activeTemplate) {
+                                        <p-button label="Go back to the default template" size="small" [text]="true" severity="secondary" (onClick)="useTemplate(0)" />
+                                    }
+                                }
+                                @if (fieldList.length) {
+                                    <details class="mt-3">
+                                        <summary class="text-sm cursor-pointer">Placeholders a template can use</summary>
+                                        <table class="text-sm mt-2">
+                                            @for (f of fieldList; track f.name) {
+                                                <tr class="align-top">
+                                                    <td class="pr-4 py-1 font-mono">{{ f.name }}</td>
+                                                    <td class="py-1 text-surface-500">{{ f.about }}</td>
+                                                </tr>
+                                            }
+                                        </table>
+                                        <div class="text-xs text-surface-500 mt-2">{{ placeholderHelp }}</div>
+                                    </details>
+                                }
+                            </div>
+                        } @else {
+                            <div class="text-sm text-surface-500">This server doesn't offer report settings yet.</div>
+                        }
+                    }
+                }
+
+                <div class="flex flex-wrap items-center gap-2 mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
+                    <input pInputText [(ngModel)]="note" placeholder="Note about this change (optional)" class="flex-1 min-w-60" />
+                    <p-button label="Discard" severity="secondary" [text]="true" [disabled]="!changed" (onClick)="reset()" />
+                    <p-button label="Save changes" icon="pi pi-check" [loading]="saving" [disabled]="!changed" (onClick)="save()" />
+                </div>
+                <div class="text-xs text-surface-500 mt-2">Checks already running aren't affected.</div>
+
+                @if (history.length) {
+                    <div class="mt-6">
+                        <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">History</div>
+                        <p-table [value]="history">
+                            <ng-template #header
+                                ><tr>
+                                    <th>Version</th>
+                                    <th>Changed by</th>
+                                    <th>When</th>
+                                    <th>Note</th>
+                                </tr></ng-template
+                            >
+                            <ng-template #body let-h>
+                                <tr>
+                                    <td>{{ h.version }}</td>
+                                    <td>{{ h.changed_by }}</td>
+                                    <td>{{ h.changed_at | date: 'd MMM y, HH:mm' }}</td>
+                                    <td>{{ h.note || '—' }}</td>
+                                </tr>
+                            </ng-template>
+                        </p-table>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,23 @@
+{
+    "/auth": {
+        "target": "http://127.0.0.1:8090",
+        "secure": false,
+        "changeOrigin": true
+    },
+    "/crawlerapi": {
+        "target": "http://localhost:8000",
+        "secure": false,
+        "changeOrigin": true,
+        "pathRewrite": {
+            "^/crawlerapi": ""
+        }
+    },
+    "/policyapi": {
+        "target": "http://localhost:8108",
+        "secure": false,
+        "changeOrigin": true,
+        "pathRewrite": {
+            "^/policyapi": ""
+        }
+    }
+}

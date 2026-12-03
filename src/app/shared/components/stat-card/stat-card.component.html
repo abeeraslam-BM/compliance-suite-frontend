@@ -1,0 +1,52 @@
+<div class="stat-card group relative overflow-hidden rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 shadow-sm hover:shadow-md transition-all duration-300 hover:-translate-y-0.5 min-w-[10rem]">
+    <!-- Faint tinted gradient overlay in severity colour (top-left → transparent) -->
+    <div class="absolute inset-0 bg-gradient-to-br pointer-events-none opacity-60" [ngClass]="cardTintClass"></div>
+
+    <!-- Left accent bar -->
+    <div class="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl" [ngClass]="accentBarClass"></div>
+
+    <div class="relative p-5">
+        <!-- Top row: icon tile + label + optional trend chip -->
+        <div class="flex items-start gap-3">
+            @if (icon) {
+                <div class="w-11 h-11 flex items-center justify-center rounded-lg text-lg shrink-0 transition-transform duration-300 group-hover:scale-110" [ngClass]="iconTileClass">
+                    <i [class]="icon"></i>
+                </div>
+            }
+
+            <div class="flex-1 min-w-0 pt-0.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-[0.7rem] uppercase font-medium text-surface-500 dark:text-surface-400 tracking-wider truncate">
+                        {{ label }}
+                    </div>
+
+                    @if (trend) {
+                        <div class="flex items-center gap-1 px-1.5 py-0.5 rounded-full text-xs font-semibold shrink-0" [ngClass]="trendChipClass">
+                            <i class="pi" [class.pi-arrow-up]="trend.direction === 'up'" [class.pi-arrow-down]="trend.direction === 'down'" style="font-size: 0.65rem"></i>
+                            <span>{{ trend.value }}%</span>
+                        </div>
+                    }
+                </div>
+
+                <div class="text-3xl font-bold mt-1 tracking-tight text-surface-900 dark:text-surface-0 truncate">
+                    {{ value }}
+                </div>
+
+                @if (description) {
+                    <div class="text-xs text-surface-500 dark:text-surface-400 mt-1 truncate">
+                        {{ description }}
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Optional progress bar -->
+        @if (progress != null) {
+            <div class="mt-4">
+                <div class="h-1.5 w-full bg-surface-200 dark:bg-surface-700 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-700 ease-out" [ngClass]="progressFillClass" [style.width]="progressWidth"></div>
+                </div>
+            </div>
+        }
+    </div>
+</div>

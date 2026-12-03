@@ -1,0 +1,33 @@
+// Board-style stat card — minimal scoped styles.
+// Most of the look is Tailwind utility classes in the template; this file
+// adds the one thing Tailwind can't easily express: an animated shimmer
+// that plays once on hover, giving the card a subtle "interactive" feel
+// without being distracting.
+
+:host {
+    display: block;
+}
+
+.stat-card {
+    // Reserve space for the accent bar so text never sits on top of it.
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.6),
+            transparent
+        );
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+
+    &:hover::before {
+        opacity: 1;
+    }
+}

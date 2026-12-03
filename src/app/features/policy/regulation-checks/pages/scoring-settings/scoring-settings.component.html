@@ -1,0 +1,146 @@
+<div>
+    <div class="flex flex-wrap justify-between gap-4 mb-4">
+        <div class="flex-1 min-w-0">
+            <div class="text-lg font-semibold text-surface-900 dark:text-surface-0 mb-1">Severity and priority</div>
+            <p class="text-surface-500 dark:text-surface-400 m-0 max-w-3xl">What counts as severe for you, and what is fixed first. New checks use these rules; existing checks change only when you recalculate.</p>
+        </div>
+        @if (settings) {
+            <div class="text-sm text-surface-500 text-right">
+                @if (settings.version) {
+                    <p-tag [value]="'Version ' + settings.version" severity="info" />
+                    <div class="mt-1">
+                        Changed by <b>{{ settings.changed_by }}</b
+                        >, {{ settings.changed_at | date: 'd MMM y, HH:mm' }}
+                    </div>
+                } @else {
+                    <p-tag value="Defaults" severity="secondary" />
+                    <div class="mt-1">Nobody has changed them yet</div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (error) {
+        <p-message severity="error" [text]="error" styleClass="mb-4 w-full" />
+    }
+    @if (saved) {
+        <p-message severity="success" [text]="saved" styleClass="mb-4 w-full" />
+    }
+
+    @if (rules && settings) {
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <!-- Severity -->
+            <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                <div class="text-xs uppercase tracking-wide text-surface-500 mb-3">Severity by kind of problem</div>
+                @for (kind of kinds; track kind) {
+                    <div class="flex items-center justify-between gap-4 py-2 border-b border-surface-100 dark:border-surface-800 last:border-0">
+                        <span class="text-sm">{{ settings.labels[kind] }}</span>
+                        <p-select [options]="levelOptions" optionLabel="label" optionValue="value" [(ngModel)]="rules.severity[kind]" styleClass="w-36" appendTo="body" />
+                    </div>
+                }
+                <div class="flex items-center justify-between gap-4 pt-4 mt-2 border-t border-surface-200 dark:border-surface-700">
+                    <span class="text-sm">A penalty in the regulation raises it to at least<br /><span class="text-xs text-surface-500">Never for "stricter"</span></span>
+                    <p-select [options]="levelOrOffOptions" optionLabel="label" optionValue="value" [(ngModel)]="rules.penalty_raises_to" styleClass="w-36" appendTo="body" />
+                </div>
+            </div>
+
+            <!-- Priority -->
+            <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                <div class="text-xs uppercase tracking-wide text-surface-500 mb-3">Priority</div>
+                <div class="flex flex-wrap items-center gap-2 py-2">
+                    <p-tag value="P1" severity="danger" />
+                    <span class="text-sm">when severity is at least</span>
+                    <p-select [options]="levelOrOffOptions" optionLabel="label" optionValue="value" [(ngModel)]="rules.priority.p1_level" styleClass="w-32" appendTo="body" />
+                    <span class="text-sm">or it is due within</span>
+                    <p-inputnumber [(ngModel)]="rules.priority.p1_days" [min]="0" [max]="3650" [showButtons]="false" inputStyleClass="w-20" />
+                    <span class="text-sm">days</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 py-2">
+                    <p-toggleswitch [(ngModel)]="rules.priority.overdue_counts" inputId="overdueCounts" />
+                    <label for="overdueCounts" class="text-sm">Overdue items are P1</label>
+                    @if (rules.priority.overdue_counts) {
+                        <span class="text-sm">if the due date passed within the last</span>
+                        <p-inputnumber [(ngModel)]="rules.priority.overdue_within_days" [min]="0" [max]="36500" [showButtons]="false" inputStyleClass="w-20" placeholder="any" />
+                        <span class="text-sm">days <span class="text-xs text-surface-500">(empty = any overdue date)</span></span>
+                    }
+                </div>
+                <p class="text-xs text-surface-500 mt-1 mb-0">When off, a past due date shows as "applies since" and priority comes from severity.</p>
+                <div class="flex flex-wrap items-center gap-2 py-2">
+                    <p-tag value="P2" severity="warn" />
+                    <span class="text-sm">when severity is at least</span>
+                    <p-select [options]="levelOrOffOptions" optionLabel="label" optionValue="value" [(ngModel)]="rules.priority.p2_level" styleClass="w-32" appendTo="body" />
+                    <span class="text-sm">or it is due within</span>
+                    <p-inputnumber [(ngModel)]="rules.priority.p2_days" [min]="0" [max]="3650" [showButtons]="false" inputStyleClass="w-20" />
+                    <span class="text-sm">days</span>
+                </div>
+                <div class="flex items-center gap-2 py-2">
+                    <p-tag value="P3" severity="secondary" />
+                    <span class="text-sm">everything else</span>
+                </div>
+                <p class="text-xs text-surface-500 mt-3 mb-0">The due date is the sender's date, else the article's deadline, else the regulation's.</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 mt-6">
+            <input pInputText [(ngModel)]="note" placeholder="Why (optional)" class="flex-1 min-w-64" maxlength="500" />
+            <p-button label="Reset to defaults" severity="secondary" [outlined]="true" [disabled]="isDefault" (onClick)="resetToDefaults()" />
+            <p-button label="Save" icon="pi pi-check" [disabled]="!changed" [loading]="saving" (onClick)="save()" />
+        </div>
+
+        <!-- Recalculate -->
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700 mt-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div class="font-semibold">Recalculate existing checks</div>
+                    <div class="text-sm text-surface-500">Applies the saved rules to every finished check's findings, with today's date for "due within". Code only; texts and owners' decisions don't change.</div>
+                </div>
+                @if (!confirmRecalc) {
+                    <p-button label="Recalculate" icon="pi pi-refresh" severity="secondary" [disabled]="changed" (onClick)="confirmRecalc = true" />
+                } @else {
+                    <div class="flex gap-2">
+                        <p-button label="Recalculate now" icon="pi pi-refresh" severity="warn" [loading]="recalculating" (onClick)="recalculate()" />
+                        <p-button label="Cancel" [text]="true" (onClick)="confirmRecalc = false" />
+                    </div>
+                }
+            </div>
+            @if (changed) {
+                <div class="text-xs text-orange-600 dark:text-orange-300 mt-2">Save your changes first.</div>
+            }
+            @if (recalculated) {
+                <div class="text-sm mt-3">
+                    {{ recalcTotals.checks }} check{{ recalcTotals.checks === 1 ? '' : 's' }}, {{ recalcTotals.findings }} findings: <b>{{ recalcTotals.changed }}</b> changed severity, priority or due date.
+                </div>
+            }
+        </div>
+
+        <!-- History -->
+        <div class="mt-6">
+            <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">History</div>
+            <p-table [value]="history" [paginator]="history.length > 10" [rows]="10" styleClass="p-datatable-sm">
+                <ng-template #header>
+                    <tr>
+                        <th style="width: 6rem">Version</th>
+                        <th style="width: 14rem">Changed by</th>
+                        <th style="width: 11rem">When</th>
+                        <th>Rules</th>
+                        <th style="width: 16rem">Why</th>
+                    </tr>
+                </ng-template>
+                <ng-template #body let-v>
+                    <tr>
+                        <td>v{{ v.version }}</td>
+                        <td>{{ v.changed_by }}</td>
+                        <td>{{ v.changed_at | date: 'd MMM y, HH:mm' }}</td>
+                        <td class="text-xs text-surface-600 dark:text-surface-300">{{ summary(v.rules) }}</td>
+                        <td class="text-sm">{{ v.note || '–' }}</td>
+                    </tr>
+                </ng-template>
+                <ng-template #emptymessage>
+                    <tr>
+                        <td colspan="5" class="text-center py-6 text-surface-500">No changes yet: the defaults are in use.</td>
+                    </tr>
+                </ng-template>
+            </p-table>
+        </div>
+    }
+</div>

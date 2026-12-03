@@ -1,0 +1,22 @@
+@use '@fontsource/public-sans/400.css' as pubsans400;
+@use '@fontsource/public-sans/500.css' as pubsans500;
+@use '@fontsource/public-sans/600.css' as pubsans600;
+@use '@fontsource/public-sans/700.css' as pubsans700;
+@use './tailwind.css';
+@use './assets/layout/layout.scss';
+@use 'primeicons/primeicons.css';
+@use './assets/_overrides.scss';
+
+// PrimeNG loading masks over tables and trees: transparent, so the rows stay readable
+.p-datatable-mask,
+.p-tree-mask {
+    background: transparent !important;
+}
+
+// table headers: light band, muted text, medium weight
+:root {
+    --p-datatable-header-cell-background: #f1f5f9 !important;
+    --p-datatable-header-cell-color: #475569 !important;
+    --p-datatable-header-cell-border-color: #f1f5f9 !important;
+    --p-datatable-column-title-font-weight: 500 !important;
+}

@@ -1,0 +1,294 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">Users and Roles</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">Accounts and role bundles of the compliance suite, kept by the identity service.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <p-button label="New user" icon="pi pi-user-plus" (onClick)="openNew()" />
+            <p-button icon="pi pi-refresh" [rounded]="true" [text]="true" severity="secondary" (onClick)="refresh()" [loading]="loadingUsers() || loadingRoles()" pTooltip="Reload users and roles" />
+        </div>
+    </div>
+
+    <!-- tiles -->
+    <div class="grid grid-cols-12 gap-4 mb-5">
+        <div class="col-span-12 sm:col-span-6 lg:col-span-3">
+            <app-stat-card label="Users" [value]="users().length" icon="pi pi-users" severity="info" description="accounts in the identity service" />
+        </div>
+        <div class="col-span-12 sm:col-span-6 lg:col-span-3">
+            <app-stat-card label="Active" [value]="activeCount()" icon="pi pi-check-circle" severity="success" description="can sign in" />
+        </div>
+        <div class="col-span-12 sm:col-span-6 lg:col-span-3">
+            <app-stat-card label="Locked" [value]="lockedCount()" icon="pi pi-lock" [severity]="lockedCount() ? 'warning' : 'neutral'" description="locked out after failed sign-ins" />
+        </div>
+        <div class="col-span-12 sm:col-span-6 lg:col-span-3">
+            <app-stat-card label="Roles" [value]="roles().length" icon="pi pi-id-card" severity="neutral" description="role bundles on offer" />
+        </div>
+    </div>
+
+    <p-tabs value="users">
+        <p-tablist>
+            <p-tab value="users">Users ({{ users().length }})</p-tab>
+            <p-tab value="roles">Roles ({{ roles().length }})</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+            <!-- users -->
+            <p-tabpanel value="users">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <span class="relative inline-block w-full sm:w-80">
+                        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400"></i>
+                        <input pInputText type="text" [formControl]="searchCtrl" placeholder="Search id, name, email or department" class="w-full pl-9" />
+                    </span>
+                    <span class="text-xs text-surface-500">{{ filteredUsers().length }} of {{ users().length }} shown</span>
+                </div>
+
+                <div *ngIf="loadingUsers() && !users().length" class="text-sm text-surface-500 py-4"><i class="pi pi-spin pi-spinner mr-1"></i>Loading users…</div>
+                <div *ngIf="usersError()" class="text-sm text-red-700 py-2"><i class="pi pi-exclamation-triangle mr-1"></i>{{ usersError() }}</div>
+
+                <p-table
+                    *ngIf="!usersError() && (users().length || !loadingUsers())"
+                    [value]="filteredUsers()"
+                    dataKey="userId"
+                    styleClass="p-datatable-sm"
+                    [rowHover]="true"
+                    responsiveLayout="scroll"
+                    [paginator]="filteredUsers().length > 25"
+                    [rows]="25"
+                >
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>User id</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Department</th>
+                            <th>Designation</th>
+                            <th>Roles</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-u>
+                        <tr>
+                            <td class="text-xs font-mono whitespace-nowrap">
+                                {{ u.userId }}
+                                <span *ngIf="isMe(u)" class="font-sans text-[10px] uppercase tracking-wide text-primary ml-1" pTooltip="The account you are signed in with">you</span>
+                            </td>
+                            <td class="text-sm">{{ u.name }}</td>
+                            <td class="text-xs">{{ u.email || '—' }}</td>
+                            <td class="text-xs">{{ u.department || '—' }}</td>
+                            <td class="text-xs">{{ u.designation || '—' }}</td>
+                            <td>
+                                <div class="flex flex-wrap gap-1">
+                                    <p-tag *ngFor="let r of u.roles" [value]="roleTitle(r)" severity="info" styleClass="text-[10px]" [pTooltip]="r" />
+                                    <span *ngIf="!u.roles.length" class="text-xs text-surface-400">no role</span>
+                                </div>
+                            </td>
+                            <td class="whitespace-nowrap">
+                                <p-tag [value]="u.active ? 'Active' : 'Inactive'" [severity]="u.active ? 'success' : 'secondary'" styleClass="text-[10px]" />
+                                <p-tag *ngIf="u.locked" value="Locked" severity="warn" icon="pi pi-lock" styleClass="text-[10px] ml-1" />
+                            </td>
+                            <td class="text-right whitespace-nowrap">
+                                <p-button icon="pi pi-pencil" [text]="true" size="small" severity="secondary" pTooltip="Edit" (onClick)="openEdit(u)" />
+                                <p-button icon="pi pi-id-card" [text]="true" size="small" severity="secondary" pTooltip="Roles" (onClick)="openRoles(u)" />
+                                <p-button icon="pi pi-key" [text]="true" size="small" severity="secondary" pTooltip="Set password" (onClick)="openPassword(u)" />
+                                <p-button
+                                    [icon]="u.active ? 'pi pi-ban' : 'pi pi-check'"
+                                    [text]="true"
+                                    size="small"
+                                    [severity]="u.active ? 'danger' : 'success'"
+                                    [pTooltip]="u.active ? 'Deactivate' : 'Activate'"
+                                    [loading]="togglingActive() === u.userId"
+                                    [disabled]="togglingActive() != null"
+                                    (onClick)="confirmActive(u)"
+                                />
+                            </td>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="8" class="text-center text-surface-400 text-sm py-6">{{ users().length ? 'No account matches the search.' : 'No account in the identity service.' }}</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </p-tabpanel>
+
+            <!-- roles -->
+            <p-tabpanel value="roles">
+                <p class="text-xs text-surface-500 mt-0 mb-3"><i class="pi pi-info-circle mr-1"></i>Roles and their permissions are seeded by the identity service; editing them is not offered by the service yet.</p>
+
+                <div *ngIf="loadingRoles() && !roles().length" class="text-sm text-surface-500 py-4"><i class="pi pi-spin pi-spinner mr-1"></i>Loading roles…</div>
+                <div *ngIf="rolesError()" class="text-sm text-red-700 py-2"><i class="pi pi-exclamation-triangle mr-1"></i>{{ rolesError() }}</div>
+
+                <p-table *ngIf="!rolesError() && (roles().length || !loadingRoles())" [value]="roles()" dataKey="key" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th style="width: 3rem"></th>
+                            <th>Key</th>
+                            <th>Title</th>
+                            <th>Description</th>
+                            <th class="text-right">Permissions</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-r let-expanded="expanded">
+                        <tr>
+                            <td>
+                                <p-button
+                                    type="button"
+                                    [pRowToggler]="r"
+                                    [text]="true"
+                                    [rounded]="true"
+                                    size="small"
+                                    severity="secondary"
+                                    [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
+                                    [pTooltip]="expanded ? 'Hide permissions' : 'Show permissions'"
+                                />
+                            </td>
+                            <td class="text-xs font-mono">{{ r.key }}</td>
+                            <td class="text-sm font-medium">{{ r.title }}</td>
+                            <td class="text-xs">{{ r.description || '—' }}</td>
+                            <td class="text-xs text-right">{{ r.permissions.length }}</td>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="expandedrow" let-r>
+                        <tr>
+                            <td colspan="5" class="bg-surface-50 dark:bg-surface-800">
+                                <div *ngIf="!r.permissions.length" class="text-xs text-surface-400 py-1">This role holds no permission.</div>
+                                <div *ngFor="let g of permissionGroups(r)" class="flex flex-wrap items-center gap-1 py-1">
+                                    <span class="text-xs font-mono text-surface-500 w-16">{{ g.prefix }}</span>
+                                    <p-tag *ngFor="let code of g.codes" [value]="code" severity="secondary" styleClass="text-[10px] font-mono" />
+                                </div>
+                            </td>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="5" class="text-center text-surface-400 text-sm py-6">No role in the identity service.</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
+
+    <!-- New user: POST /auth/admin/users -->
+    <p-dialog [visible]="newOpen()" (visibleChange)="newOpen.set($event)" [modal]="true" [draggable]="false" [style]="{ width: '640px', maxWidth: '95vw' }" header="New user">
+        <form [formGroup]="newForm" (ngSubmit)="saveNew()" novalidate>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-user-id">Login ID</label>
+                    <input pInputText id="new-user-id" type="text" formControlName="userId" class="w-full" maxlength="100" autocomplete="off" placeholder="letters, digits, . _ - @" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-name">Name</label>
+                    <input pInputText id="new-name" type="text" formControlName="name" class="w-full" maxlength="200" autocomplete="off" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-email">Email</label>
+                    <input pInputText id="new-email" type="email" formControlName="email" class="w-full" maxlength="320" autocomplete="off" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-department">Department</label>
+                    <input pInputText id="new-department" type="text" formControlName="department" class="w-full" maxlength="100" autocomplete="off" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-designation">Designation</label>
+                    <input pInputText id="new-designation" type="text" formControlName="designation" class="w-full" maxlength="100" autocomplete="off" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-roles">Roles</label>
+                    <p-multiselect inputId="new-roles" formControlName="roles" [options]="roles()" optionLabel="title" optionValue="key" display="chip" placeholder="No role" appendTo="body" styleClass="w-full" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-password">Password</label>
+                    <input pInputText id="new-password" type="password" formControlName="password" class="w-full" maxlength="128" autocomplete="new-password" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="new-confirm">Confirm password</label>
+                    <input pInputText id="new-confirm" type="password" formControlName="confirm" class="w-full" maxlength="128" autocomplete="new-password" />
+                </div>
+            </div>
+            <p class="text-xs text-surface-500 mt-3 mb-0">{{ passwordRule }}</p>
+            <div *ngIf="dialogError()" class="text-sm text-red-700 mt-3"><i class="pi pi-exclamation-triangle mr-1"></i>{{ dialogError() }}</div>
+            <div class="flex justify-end gap-2 mt-4">
+                <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="newOpen.set(false)" [disabled]="saving()" />
+                <p-button type="submit" label="Create user" icon="pi pi-check" [loading]="saving()" />
+            </div>
+        </form>
+    </p-dialog>
+
+    <!-- Edit user: PATCH /auth/admin/users/{userId} with the changed fields only -->
+    <p-dialog [visible]="editOpen()" (visibleChange)="editOpen.set($event)" [modal]="true" [draggable]="false" [style]="{ width: '560px', maxWidth: '95vw' }" [header]="'Edit ' + (target()?.userId ?? '')">
+        <form [formGroup]="editForm" (ngSubmit)="saveEdit()" novalidate>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium mb-2" for="edit-name">Name</label>
+                    <input pInputText id="edit-name" type="text" formControlName="name" class="w-full" maxlength="200" autocomplete="off" />
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium mb-2" for="edit-email">Email</label>
+                    <input pInputText id="edit-email" type="email" formControlName="email" class="w-full" maxlength="320" autocomplete="off" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="edit-department">Department</label>
+                    <input pInputText id="edit-department" type="text" formControlName="department" class="w-full" maxlength="100" autocomplete="off" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="edit-designation">Designation</label>
+                    <input pInputText id="edit-designation" type="text" formControlName="designation" class="w-full" maxlength="100" autocomplete="off" />
+                </div>
+                <div class="md:col-span-2 flex items-center gap-3">
+                    <p-toggleswitch inputId="edit-active" formControlName="active" />
+                    <label for="edit-active" class="text-sm">Active — the account can sign in</label>
+                </div>
+            </div>
+            <div *ngIf="target()?.locked" class="flex flex-wrap items-center justify-between gap-2 mt-4 p-3 rounded-lg border border-orange-200 bg-orange-50 dark:bg-orange-900/20 dark:border-orange-800 text-sm">
+                <span><i class="pi pi-lock text-orange-600 mr-1"></i>Locked out after failed sign-ins.</span>
+                <p-button type="button" label="Unlock" icon="pi pi-unlock" size="small" severity="warn" [outlined]="true" [loading]="unlocking()" (onClick)="unlock()" />
+            </div>
+            <p class="text-xs text-surface-500 mt-3 mb-0">Only the fields you change are sent. Clearing email, department or designation empties it.</p>
+            <div *ngIf="dialogError()" class="text-sm text-red-700 mt-3"><i class="pi pi-exclamation-triangle mr-1"></i>{{ dialogError() }}</div>
+            <div class="flex justify-end gap-2 mt-4">
+                <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="editOpen.set(false)" [disabled]="saving()" />
+                <p-button type="submit" label="Save" icon="pi pi-check" [loading]="saving()" />
+            </div>
+        </form>
+    </p-dialog>
+
+    <!-- Roles: PUT /auth/admin/users/{userId}/roles -->
+    <p-dialog [visible]="rolesOpen()" (visibleChange)="rolesOpen.set($event)" [modal]="true" [draggable]="false" [style]="{ width: '480px', maxWidth: '95vw' }" [header]="'Roles of ' + (target()?.userId ?? '')">
+        <form [formGroup]="rolesForm" (ngSubmit)="saveRoles()" novalidate>
+            <label class="block text-sm font-medium mb-2" for="roles-roles">Roles</label>
+            <p-multiselect inputId="roles-roles" formControlName="roles" [options]="roles()" optionLabel="title" optionValue="key" display="chip" placeholder="No role" appendTo="body" styleClass="w-full" />
+            <p class="text-xs text-surface-500 mt-3 mb-0">The whole list is sent; a role you remove here is taken away. The identity service records every role change.</p>
+            <div *ngIf="dialogError()" class="text-sm text-red-700 mt-3"><i class="pi pi-exclamation-triangle mr-1"></i>{{ dialogError() }}</div>
+            <div class="flex justify-end gap-2 mt-4">
+                <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="rolesOpen.set(false)" [disabled]="saving()" />
+                <p-button type="submit" label="Save roles" icon="pi pi-check" [loading]="saving()" />
+            </div>
+        </form>
+    </p-dialog>
+
+    <!-- Password: POST /auth/admin/users/{userId}/password -->
+    <p-dialog [visible]="passwordOpen()" (visibleChange)="passwordOpen.set($event)" [modal]="true" [draggable]="false" [style]="{ width: '480px', maxWidth: '95vw' }" [header]="'Set password for ' + (target()?.userId ?? '')">
+        <form [formGroup]="passwordForm" (ngSubmit)="savePassword()" novalidate>
+            <div class="grid grid-cols-1 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="pw-password">New password</label>
+                    <input pInputText id="pw-password" type="password" formControlName="password" class="w-full" maxlength="128" autocomplete="new-password" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2" for="pw-confirm">Confirm password</label>
+                    <input pInputText id="pw-confirm" type="password" formControlName="confirm" class="w-full" maxlength="128" autocomplete="new-password" />
+                </div>
+            </div>
+            <p class="text-xs text-surface-500 mt-3 mb-0">{{ passwordRule }}</p>
+            <div *ngIf="dialogError()" class="text-sm text-red-700 mt-3"><i class="pi pi-exclamation-triangle mr-1"></i>{{ dialogError() }}</div>
+            <div class="flex justify-end gap-2 mt-4">
+                <p-button type="button" label="Cancel" severity="secondary" [text]="true" (onClick)="passwordOpen.set(false)" [disabled]="saving()" />
+                <p-button type="submit" label="Set password" icon="pi pi-check" [loading]="saving()" />
+            </div>
+        </form>
+    </p-dialog>
+
+    <p-confirmdialog [style]="{ width: '460px', maxWidth: '95vw' }" />
+</div>

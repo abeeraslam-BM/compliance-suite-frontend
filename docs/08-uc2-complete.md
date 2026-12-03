@@ -1,0 +1,122 @@
+# 08. UC-02 complete: every function of the crawler API that belongs to the front end
+
+Date: 2026-12-02. Goal: phase 1 of `handoff/standalone-plan.md`. Every screen is built with every
+function it can have; nothing inside a screen is hidden by permission yet (decision of 2026-12-02 in
+`handoff/gateway-integration-plan.md`). Restriction per button follows once management confirms
+the roles and their responsibilities.
+
+## New and changed screens
+
+| Screen | Route | Backend routes | What it does |
+|---|---|---|---|
+| Regulator Monitoring (new) | `/regulatory/monitoring` | `GET /alerts`, `GET /monitoring/staleness`, `GET /trigger/monitor`, `GET /scheduler/jobs`, `GET /status/full`, `POST /trigger/monitor/{job}`, `GET /trigger/monitor/{job}` | Four tiles and four tabs: alerts raised by the run checks (level filter), regulators whose newest record is older than their limit, every monitor job with its schedule, last run and state plus **Run now** (polls every 10 s until the job ends), and the legacy full-pipeline status |
+| Add regulation (new) | `/regulatory/library/new` | `POST /regulations/add`, `POST /upload-regulation`, `GET /categories/roots`, `GET /categories/children/{id}`, `GET /trigger/regulators` | Two tabs. *Type in*: the record's fields, the folder chosen through country, regulator folder and category, the document text or HTML. *Upload file*: a PDF or Word file up to 25 MB; the API reads the text and takes the title and dates from it; the analysis is always skipped (`skip_analysis=true`), since analysis belongs to UC-15 |
+| Regulation detail (changed) | `/regulatory/library/:id` | `PUT /regulations/{id}`, `GET /regulation/{id}/versions/active`, `PATCH /regulation/{id}/versions/{version}/status` | **Edit** opens a dialog for the record's fields; only the fields changed are sent. The Versions tab names the active version and lets any stored version be set active or inactive, with a confirmation. The legacy status-only editor (`POST /update-status/regulations`, not exposed by the gateway) is gone |
+| Compliance Library (reshaped 2026-12-03) | `/regulatory/library` | `GET /regulations?limit=1` (totals), `GET /trigger/regulators` (crawler mark) | One card per country, a tile per regulator with its stored total and a cloud mark when the crawler keeps it up to date. A tile opens Library Details. **Add regulation** and a round refresh button in the header; refresh drops the cache and re-reads |
+| Library Details (new 2026-12-03) | `/regulatory/library/browse/:categoryId` | `GET /categories/children/{id}`, `GET /regulations/by-category/{id}`, `GET /categories/subtree/{id}?include_descendants=false`, `GET /regulation/{id}` | The country's tree on the left; on the right the folder's sub-folders as tiles and its documents as a table (reference, title and snippet, issued, crawler mark). A document opens in place with previous/next through the folder, **Open record**, a "Version N" mark, a Content tab (sandboxed viewer, or the document card for a PDF), a Requirements tab that points to UC-15, a Versions tab (timeline from `GET /regulation/{id}/versions?include_details=true` and the newest version diffed against the one before, in the browser), and Details and Source cards with a Files line read from the document link. Every folder is a deep link |
+| Compliance Rule List (changed 2026-12-03) | `/regulatory/rules` | `GET /regulations` (unchanged) | **Add regulation** in the header. **Export** writes the ticked rows, or the page as shown, to a CSV (UTF-8 with a byte-order mark, so Excel opens it). A checkbox per row and in the header; ticks are kept across pages and a bar shows the count with Export selected and Clear selection. Every column sorts; a **Published between** range filter sits beside the regulator filter. **Save view** keeps country, regulators, search, date range, sort and page size in the browser and the list opens with them next time; **Reset view** drops them. Search, dates and sort work on the page already loaded, and the note under the filters says so |
+| Overview (new 2026-12-03, replaces the placeholder) | `/overview` | `GET /regulations?limit=1`, `GET /metrics`, `GET /runs?limit=6` | Tiles: regulations in library (with the country list), updates to review (pending-review counts), and two inert tiles for Compliance Analysis and Policy Compliance until those modules are connected. The three-step flow card (detect and publish, extract requirements, check policies) links to the Update Queue, the Analysis Queue and Compliance Checks. Recent activity lists the last six syncs with their counts and state; Library by country lists the stored totals |
+| Service Health (new, replaces the placeholder) | `/admin/health` | `GET /auth/health`, `GET /crawlerapi/health`, `GET /policyapi/health`, `GET /metrics`, `GET /scheduler/jobs` | One card per service with status, detail, response time and HTTP code; the crawler's request counters by route, job history, pending-review counts and database row counts; the crawler's own schedule. Refresh and a 30-second auto-refresh |
+
+Files: `src/app/features/regulatory-library/pages/monitoring/`, `pages/regulation/regulation-form.component.*`,
+`pages/regulation/regulation-detail.component.*` (edited), `src/app/features/admin/health/`,
+`src/app/features/admin/services/suite-health.service.ts`. The model (`models/regulatory.model.ts`)
+and the API service (`services/crawler-api.service.ts`) gained the types and methods for the routes
+above; `utils/display.ts` gained `toIsoDate()` and `apiErrorText()`. Menu: "Regulator Monitoring"
+under Regulatory Update Review. Routes: `library/new` sits before `library/:id`.
+
+## Decisions
+
+- **What is a folder and what is a document.** The crawler files each document in a category
+  of its own (type "R", one regulation attached), but it also stores a section's landing page
+  on the section category itself, which then has sub-folders too. Library Details therefore
+  sorts a folder's children as: type "F" is a folder; type "R" with sub-folders or with more
+  than one record attached is a folder (its own page is listed inside it); type "R" with one
+  record and no sub-folders is a document. The check costs one children call per type "R"
+  child, capped at 60 per folder; beyond the cap a child is taken as a document. Counts in the
+  tree and tiles are not shown at that level because the categories endpoints count direct
+  attachments only.
+- **A record with no stored text shows a document card.** Many regulators publish a PDF, and
+  the crawler stores only its link for those (Jordan: every record, text length 0). The viewer
+  (`components/document-viewer/`) shows "This regulation is published as a document" with an
+  Open document link to `document_url` whenever there is no HTML or text; both the in-place
+  pane and the full record page use it.
+- **Status is not in the folder table.** `GET /regulations/by-category/{id}` returns no
+  `status` column; the status shows once a document is opened (`GET /regulation/{id}`).
+- **No Related, Superseded, Comments, Mailbox or Reqs.** The crawler API has nothing behind
+  them; they are UC-15 and UC-108 matters and are left off the screen rather than shown empty.
+
+- **Upload never runs the requirement analysis.** `POST /upload-regulation` can run the
+  four-stage LLM analysis after storing the record; the front end always sends
+  `skip_analysis=true`. The route's metadata step (title and dates read from the document text)
+  is an LLM call of its own and is not skipped; without a model key it falls back to the file
+  name as title and empty dates. The Type in tab makes no LLM call at all. UC-02 crawls, stores
+  and prepares; analysis is UC-15 and starts from its own screens.
+- **`/schedule` is not used.** It writes the legacy in-API pipeline schedule, which runs the full
+  pipeline for SBP, SECP and SAMA only. The monitor jobs run from `config/scheduler.yml`, shown
+  read-only on the Monitoring and Service Health pages; the Sync page's schedule stays a saved
+  preference, as before.
+- **Health probes bypass the interceptors.** `SuiteHealthService` uses `HttpClient` over
+  `HttpBackend`, so an unreachable service shows a grey "Unreachable" card instead of an error
+  toast every 30 seconds under auto-refresh. The three health routes need no sign-in. Metrics and
+  scheduler go through the normal client.
+- **Run now is wired, not exercised.** No crawl was started while building or checking this step.
+
+- **Sort, date range and search on the rule list are page-level.** `GET /regulations` orders by
+  capture date and takes no sort, date or search parameter, so those three controls act on the
+  rows already loaded (the page size can be raised to 100). The note under the filters says
+  how many of the page's rows are shown. Server-side versions are in the list below.
+- **Export is CSV, not Excel.** Excel opens the file directly; a true .xlsx would need a package
+  the project does not have, which is a decision to take with the team.
+- **The saved view lives in the browser.** Like the sync scope, there is no user-settings route
+  to keep it on the server.
+
+## Backend points to raise (UC-2 repository)
+
+- `GET /regulations` has no `sort`, `published_from`/`published_to` or `q` parameter; the rule
+  list sorts, date-filters and searches the loaded page only. Adding them (and a status
+  filter) would make the controls act on the whole library.
+- `POST /regulations/add` and `POST /upload-regulation` upper-case `regulator`, while crawled rows
+  keep the display name as written (`Saudi Arabian Monetary Authority (SAMA)`). A hand-added
+  record is stored as `SAUDI ARABIAN MONETARY AUTHORITY (SAMA)` and may not group with the
+  crawled rows. The form says so under the field.
+- `PUT /regulations/{id}` ignores `null`, so a date or year cannot be cleared; a text field can be
+  emptied with `""`. The dialog says so.
+- `PATCH .../versions/{v}/status` changes that one row only; several versions can be active at
+  once. The confirmation text says so.
+- `/scheduler/jobs` lists `monitor_qcb` and `monitor_qfcl`, which `/trigger/monitor` does not
+  know. They show as "not in API" with Run now disabled.
+- `GET /categories/subtree/{id}?include_descendants=true` fails with HTTP 500 for the Kingdom of
+  Saudi Arabia and Bahrain roots (one SQL parameter per category id, more than the ODBC driver
+  accepts; the same limit `_attach_regulation_counts` already works around). The front end
+  only calls it with `include_descendants=false`, one category at a time.
+- `GET /regulations` has no status filter, so every total on the library landing counts
+  rejected and withdrawn rows too.
+- `/alerts` names regulators by display name; `/runs` uses registry keys. The Monitoring page
+  resolves both.
+- The crawler API's own `/health` and `/update-status/*` are not exposed by the suite gateway;
+  `/metrics` and `/scheduler/jobs` are admin-only there. See `handoff/gateway-integration-plan.md`.
+
+## Check
+
+Crawler API on 8000, identity service on 8090, `npm start`, sign in with an account that holds
+both roles.
+
+1. Regulatory Update Review, Regulator Monitoring: the tiles show counts; the Alerts tab lists the
+   run with the `run_untrusted` warning; Staleness lists regulators sorted by days since; Jobs lists
+   every monitor job with schedule, next run and a Run now button; Pipeline status shows SBP, SECP
+   and SAMA.
+2. Compliance Library, Add regulation: the Type in tab refuses to submit without title and
+   regulator; the folder cascade fills from the library; submitting a title that already exists for
+   that regulator shows the duplicate message with a link to the existing record. Upload file: a
+   file over 25 MB or of another type is refused before sending.
+3. Open any regulation, Edit: change the reference number, save; the header shows the new value and
+   the toast names the record. Versions tab: "Active version" line; Set inactive asks for
+   confirmation.
+4. Administration, Service Health: three cards (the policy API shows Unreachable while it is not
+   running), the counters, the scheduler; Auto-refresh on and the "last checked" time moves every
+   30 seconds without any toast.
+5. Compliance Rule List: click Title, the page re-sorts with no request to the API; tick two
+   rows, Export selected downloads a CSV with three lines; a Published between range in the
+   current month shows the empty message; Save view, reload, the sort and page size are
+   back; Reset view returns to the defaults.

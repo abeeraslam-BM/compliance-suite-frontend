@@ -1,0 +1,217 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">Regulator Monitoring</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">What the monitor runs found: alerts raised by the checks, regulators whose records are going stale, and the state of every monitor job.</p>
+        </div>
+        <div class="flex gap-2">
+            <p-button label="Open review queue" icon="pi pi-inbox" severity="secondary" [outlined]="true" routerLink="/regulatory/updates" />
+            <p-button label="Refresh" icon="pi pi-refresh" (onClick)="refresh()" [loading]="anyLoading()" />
+        </div>
+    </div>
+
+    <!-- summary tiles -->
+    <div class="grid grid-cols-12 gap-4 mb-5">
+        <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <app-stat-card label="Alerts" [value]="alertCount() ?? '—'" icon="pi pi-bell" [severity]="alertCount() ? 'warning' : 'neutral'" description="runs whose checks raised a warning or critical" />
+        </div>
+        <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <app-stat-card label="Stale regulators" [value]="staleCount() ?? '—'" icon="pi pi-clock" [severity]="staleCount() ? 'danger' : 'success'" description="newest record older than the limit" />
+        </div>
+        <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <app-stat-card label="Jobs running now" [value]="runningCount()" icon="pi pi-spinner" [severity]="runningCount() ? 'info' : 'neutral'" description="in this API process" />
+        </div>
+        <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <app-stat-card label="Monitor jobs known" [value]="monitorJobs().length" icon="pi pi-list" severity="neutral" description="runnable from the API" />
+        </div>
+    </div>
+
+    <p-tabs value="alerts">
+        <p-tablist>
+            <p-tab value="alerts">Alerts ({{ alerts().length }})</p-tab>
+            <p-tab value="staleness">Staleness ({{ stale().length }})</p-tab>
+            <p-tab value="jobs">Jobs ({{ rows().length }})</p-tab>
+            <p-tab value="pipeline">Pipeline status</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+            <!-- a. alerts -->
+            <p-tabpanel value="alerts">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <p class="text-sm text-surface-500 m-0">Finished runs whose checks raised a warning or a critical alert, newest first. Open a run id to review its changes.</p>
+                    <div class="flex items-center gap-2">
+                        <label class="text-sm font-medium">Level</label>
+                        <p-select [options]="levelOptions" optionLabel="label" optionValue="value" [(ngModel)]="level" (onChange)="loadAlerts()" styleClass="w-40" />
+                    </div>
+                </div>
+                <div *ngIf="loadingAlerts()" class="text-surface-400 text-sm py-4"><i class="pi pi-spin pi-spinner mr-2"></i>Loading alerts</div>
+                <div *ngIf="alertsError()" class="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm mb-3"><i class="pi pi-exclamation-triangle mr-2"></i>{{ alertsError() }}</div>
+                <p-table *ngIf="!loadingAlerts() && !alertsError()" [value]="alerts()" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll" [paginator]="alerts().length > 20" [rows]="20">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Run</th>
+                            <th>Job</th>
+                            <th>Regulators</th>
+                            <th>Finished</th>
+                            <th>Level</th>
+                            <th>Alerts</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-a>
+                        <tr>
+                            <td class="text-xs whitespace-nowrap">
+                                <a [routerLink]="['/regulatory/updates']" class="text-primary" pTooltip="Open the review queue">#{{ a.run_id }}</a>
+                            </td>
+                            <td class="text-xs font-mono">{{ a.job }}</td>
+                            <td class="text-xs">{{ regulatorNames(a) }}</td>
+                            <td class="text-xs whitespace-nowrap">{{ fmtDateTime(a.finished_at) }}</td>
+                            <td><p-tag [value]="a.level" [severity]="alertSeverity(a.level)" styleClass="text-[10px]" /></td>
+                            <td class="text-xs">
+                                <div *ngFor="let m of a.alerts" class="whitespace-nowrap">
+                                    <code class="text-[11px] bg-surface-100 dark:bg-surface-800 px-1 rounded mr-1">{{ m.code }}</code
+                                    >{{ m.message }}
+                                </div>
+                            </td>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="6" class="text-center text-surface-400 text-sm py-6">No {{ level ? level : '' }} alerts: every finished run passed its checks.</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </p-tabpanel>
+
+            <!-- b. staleness -->
+            <p-tabpanel value="staleness">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <p class="text-sm text-surface-500 m-0">Regulators whose newest stored record is older than their limit, most overdue first.</p>
+                    <span class="text-xs text-surface-500" *ngIf="checkedAt()">Checked at {{ fmtDateTime(checkedAt()) }}</span>
+                </div>
+                <div *ngIf="loadingStale()" class="text-surface-400 text-sm py-4"><i class="pi pi-spin pi-spinner mr-2"></i>Loading staleness</div>
+                <div *ngIf="staleError()" class="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm mb-3"><i class="pi pi-exclamation-triangle mr-2"></i>{{ staleError() }}</div>
+                <p-table *ngIf="!loadingStale() && !staleError()" [value]="stale()" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll" [paginator]="stale().length > 20" [rows]="20">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Regulator</th>
+                            <th>Last update</th>
+                            <th class="text-right">Days since</th>
+                            <th class="text-right">Limit (days)</th>
+                            <th>Status</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-s>
+                        <tr>
+                            <td class="text-sm">{{ s.regulator }}</td>
+                            <td class="text-xs whitespace-nowrap">{{ fmtDateTime(s.last_update) }}</td>
+                            <td class="text-xs text-right">{{ fmtDays(s.days_since) }}</td>
+                            <td class="text-xs text-right">{{ fmtNumber(s.limit_days) }}</td>
+                            <td><p-tag value="over limit" [severity]="staleSeverity(s)" styleClass="text-[10px]" [pTooltip]="staleSeverity(s) === 'danger' ? 'More than twice the limit' : 'Past the limit'" /></td>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="5" class="text-center text-surface-400 text-sm py-6">No regulator is stale: every one has a record newer than its limit.</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </p-tabpanel>
+
+            <!-- c. jobs -->
+            <p-tabpanel value="jobs">
+                <p class="text-sm text-surface-500 mt-0 mb-3">
+                    Every monitor job: its schedule from the crawler's configuration<span *ngIf="schedulerTimezone()"> ({{ schedulerTimezone() }})</span>, its last stored run and its state in this API process.
+                </p>
+                <div *ngIf="loadingJobs()" class="text-surface-400 text-sm py-4"><i class="pi pi-spin pi-spinner mr-2"></i>Loading jobs</div>
+                <div *ngIf="jobsError()" class="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm mb-3"><i class="pi pi-exclamation-triangle mr-2"></i>{{ jobsError() }}</div>
+                <p-table *ngIf="!loadingJobs()" [value]="rows()" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll" dataKey="job">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Job</th>
+                            <th>Enabled</th>
+                            <th>Schedule</th>
+                            <th>Next run</th>
+                            <th>Last run</th>
+                            <th>State</th>
+                            <th></th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-r>
+                        <tr>
+                            <td class="text-xs font-mono">
+                                {{ r.job }}
+                                <p-tag *ngIf="!r.runnable" value="not in API" severity="secondary" styleClass="text-[10px] ml-1" pTooltip="Named in config/scheduler.yml but POST /trigger/monitor does not list it" />
+                                <p-tag *ngIf="r.scheduler?.config_error" value="config error" severity="danger" styleClass="text-[10px] ml-1" [pTooltip]="r.scheduler.config_error" />
+                            </td>
+                            <td>
+                                <p-tag *ngIf="r.scheduler" [value]="r.scheduler.enabled ? 'on' : 'off'" [severity]="r.scheduler.enabled ? 'success' : 'secondary'" styleClass="text-[10px]" />
+                                <span *ngIf="!r.scheduler" class="text-xs text-surface-400" pTooltip="Not in config/scheduler.yml">unscheduled</span>
+                            </td>
+                            <td class="text-xs">{{ scheduleText(r.scheduler) }}</td>
+                            <td class="text-xs whitespace-nowrap">{{ fmtDateTime(r.scheduler?.next_run) }}</td>
+                            <td class="text-xs whitespace-nowrap">
+                                <ng-container *ngIf="r.scheduler?.last_run as lr; else noRun">
+                                    <p-tag [value]="runStateLabel(lr.state)" [severity]="runStateSeverity(lr.state)" styleClass="text-[10px] mr-1" />
+                                    {{ fmtDateTime(lr.finished_at) }}
+                                    <p-tag *ngIf="lr.alert_level && lr.alert_level !== 'none'" [value]="lr.alert_level" [severity]="alertSeverity(lr.alert_level)" styleClass="text-[10px] ml-1" />
+                                </ng-container>
+                                <ng-template #noRun><span class="text-surface-400">—</span></ng-template>
+                            </td>
+                            <td class="text-xs whitespace-nowrap">
+                                <p-tag [value]="runStateLabel(r.state?.state ?? 'never_started')" [severity]="runStateSeverity(r.state?.state ?? 'never_started')" styleClass="text-[10px]" [pTooltip]="r.state?.error ?? ''" />
+                                <span *ngIf="r.state?.state === 'running'" class="text-sky-600 ml-1"><i class="pi pi-spin pi-spinner text-[10px] mr-1"></i>since {{ fmtDateTime(r.state?.started_at) }}</span>
+                                <span *ngIf="r.state?.state === 'finished' || r.state?.state === 'failed'" class="text-surface-500 ml-1">{{ fmtDateTime(r.state?.finished_at) }}</span>
+                            </td>
+                            <td class="text-right">
+                                <p-button
+                                    label="Run now"
+                                    icon="pi pi-play"
+                                    size="small"
+                                    [outlined]="true"
+                                    (onClick)="runNow(r)"
+                                    [loading]="starting().has(r.job)"
+                                    [disabled]="!r.runnable || isRunning(r)"
+                                    [pTooltip]="!r.runnable ? 'The API cannot run this job' : isRunning(r) ? 'Already running' : ''"
+                                />
+                            </td>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="7" class="text-center text-surface-400 text-sm py-6">The API lists no monitor jobs.</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+                <p *ngIf="stateNote()" class="text-xs text-surface-500 mt-2 mb-0">{{ stateNote() }}</p>
+            </p-tabpanel>
+
+            <!-- d. pipeline status -->
+            <p-tabpanel value="pipeline">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <p class="text-sm text-surface-500 m-0">Legacy full pipeline (SBP, SECP, SAMA)</p>
+                    <span class="text-xs text-surface-500" *ngIf="pipelineAt()">As of {{ fmtDateTime(pipelineAt()) }}</span>
+                </div>
+                <div *ngIf="loadingPipeline()" class="text-surface-400 text-sm py-4"><i class="pi pi-spin pi-spinner mr-2"></i>Loading pipeline status</div>
+                <div *ngIf="pipelineError()" class="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm mb-3"><i class="pi pi-exclamation-triangle mr-2"></i>{{ pipelineError() }}</div>
+                <p-table *ngIf="!loadingPipeline() && !pipelineError()" [value]="pipeline()" styleClass="p-datatable-sm max-w-md" responsiveLayout="scroll">
+                    <ng-template pTemplate="header">
+                        <tr>
+                            <th>Regulator</th>
+                            <th>Status</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="body" let-p>
+                        <tr>
+                            <td class="text-xs font-mono">{{ p.regulator }}</td>
+                            <td><p-tag [value]="p.status" [severity]="pipelineSeverity(p.status)" styleClass="text-[10px]" /></td>
+                        </tr>
+                    </ng-template>
+                    <ng-template pTemplate="emptymessage">
+                        <tr>
+                            <td colspan="2" class="text-center text-surface-400 text-sm py-6">The API reports no pipeline state.</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
+</div>

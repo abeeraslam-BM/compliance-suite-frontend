@@ -1,0 +1,228 @@
+<div class="card">
+    <div class="flex flex-wrap justify-between gap-4 mb-4">
+        <div class="flex-1 min-w-0">
+            <h1 class="text-2xl font-semibold mb-1">Regulation Checks</h1>
+            <p class="text-surface-500 dark:text-surface-400 m-0 max-w-3xl">Every regulation checked against our policies. Open one to see what to fix.</p>
+        </div>
+        <div class="flex items-start">
+            <p-button label="Several at once" icon="pi pi-clone" severity="secondary" [outlined]="true" styleClass="mr-2" (onClick)="bulk()" />
+            <p-button label="New check" icon="pi pi-plus" (onClick)="newCheck()" />
+        </div>
+    </div>
+
+    <!-- D127: regulations new or changed in the regulatory library, started by a person (nothing starts by itself) -->
+    @if (inbox.length || inboxBusy) {
+        <div class="mb-6 p-4 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <div class="font-semibold"><i class="pi pi-database mr-1 text-blue-600"></i>New in the regulatory library ({{ inbox.length }})</div>
+                <div class="flex items-center gap-2 text-xs text-surface-500">
+                    Looked at every {{ watchHours }} h
+                    <p-button label="Look now" icon="pi pi-refresh" size="small" [text]="true" [loading]="inboxBusy" (onClick)="lookNow()" />
+                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                @for (i of inbox; track i.inbox_id) {
+                    <div class="p-3 rounded-lg bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700 flex flex-wrap items-center gap-3">
+                        <div class="flex-1 min-w-64">
+                            <div class="font-semibold text-surface-900 dark:text-surface-0">{{ i.title }}</div>
+                            <div class="text-xs text-surface-500 mt-0.5">
+                                {{ i.regulator }}
+                                @if (i.obligations) {
+                                    · {{ i.obligations }} obligations
+                                }
+                                @if (i.what_changed; as w) {
+                                    @if (w.library_version; as v) {
+                                        · library version {{ v.version_id }}
+                                        @if (v.regulator_date) {
+                                            (regulator's date {{ v.regulator_date }})
+                                        }
+                                    }
+                                    @if (w.replaces) {
+                                        · replaces a regulation you checked
+                                    }
+                                    @if (w.added || w.edited || w.removed) {
+                                        ·
+                                        @if (w.text) {
+                                            text changed;
+                                        }
+                                        @if (w.added?.length) {
+                                            {{ w.added?.length }} added;
+                                        }
+                                        @if (w.edited?.length) {
+                                            {{ w.edited?.length }} edited;
+                                        }
+                                        @if (w.removed?.length) {
+                                            {{ w.removed?.length }} removed
+                                        }
+                                    }
+                                }
+                                @if (i.what_changed?.library_version?.summary; as s) {
+                                    <div class="mt-0.5">{{ s }}</div>
+                                }
+                            </div>
+                        </div>
+                        <p-tag [value]="i.change === 'new' ? 'New' : 'New library version · re-check'" [severity]="i.change === 'new' ? 'info' : 'warn'" />
+                        <p-button label="Dismiss" severity="secondary" [text]="true" size="small" [disabled]="inboxBusy" (onClick)="dismiss(i)" />
+                        <p-button label="Start check" icon="pi pi-play" size="small" (onClick)="startFromInbox(i)" />
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- KPIs -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">Checks</div>
+            <div class="text-4xl font-bold my-2">{{ kpis.checks }}</div>
+            <div class="text-xs text-surface-500">Regulations checked</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">To fix</div>
+            <div class="text-4xl font-bold text-orange-500 my-2">{{ kpis.toFix }}</div>
+            <div class="text-xs text-surface-500">Changes the policies need</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">Priority P1</div>
+            <div class="text-4xl font-bold my-2" [ngClass]="kpis.p1 ? 'text-red-500' : ''">{{ kpis.p1 }}</div>
+            <div class="text-xs text-surface-500">Fix first</div>
+        </div>
+        <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500">Running</div>
+            <div class="text-4xl font-bold text-blue-500 my-2">{{ kpis.running }}</div>
+            <div class="text-xs text-surface-500">Checks in progress</div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+        <p-iconfield iconPosition="left" class="min-w-72 flex-1 md:flex-none">
+            <p-inputicon styleClass="pi pi-search" />
+            <input pInputText type="text" [(ngModel)]="search" placeholder="Search regulation, regulator or source" class="w-full" />
+        </p-iconfield>
+        <p-select [options]="statusOptions" optionLabel="label" optionValue="value" [(ngModel)]="status" placeholder="All statuses" [showClear]="true" appendTo="body" styleClass="min-w-48" />
+        <label class="flex items-center gap-2 text-sm text-surface-600 dark:text-surface-300 cursor-pointer"> <p-toggleswitch [(ngModel)]="showArchived" (onChange)="load()" />Show archived </label>
+        <span class="ml-auto text-sm text-surface-500">{{ regulationCount }} {{ showArchived ? 'archived' : 'regulation' }}{{ regulationCount === 1 ? '' : 's' }}</span>
+    </div>
+
+    @if (loading) {
+        <div class="flex items-center justify-center gap-2 py-16 text-surface-500"><i class="pi pi-spin pi-spinner"></i>Loading the checks…</div>
+    } @else if (!countries.length) {
+        <div class="text-center py-10 text-surface-500">
+            <i class="pi pi-inbox text-3xl text-surface-300 mb-2 block"></i>
+            {{ checks.length ? 'Nothing matches the search.' : 'No regulation checks yet.' }}
+        </div>
+    } @else {
+        <div class="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_10rem_9rem_8rem_4.5rem_4.5rem_2.5rem] gap-1 lg:gap-3 px-3 py-3 text-sm font-semibold border-b border-surface-200 dark:border-surface-700">
+            <span>Country › Regulator › Regulation</span><span>Source</span><span>Received</span><span>Status</span><span class="text-right">To fix</span><span class="text-right">Covered</span><span></span>
+        </div>
+        @for (country of countries; track country.name) {
+            <div class="flex items-center gap-2 px-1 py-2 bg-surface-100 dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700">
+                <p-button [icon]="closed.has(country.name) ? 'pi pi-chevron-right' : 'pi pi-chevron-down'" [text]="true" [rounded]="true" severity="secondary" size="small" [ariaLabel]="country.name" (onClick)="toggle(country.name)" />
+                <i class="pi pi-globe text-primary"></i>
+                <span class="font-bold text-surface-900 dark:text-surface-0">{{ country.name }}</span>
+                <span class="text-xs text-surface-500">{{ country.regulations }} regulation{{ country.regulations === 1 ? '' : 's' }} · {{ country.toFix }} to fix</span>
+            </div>
+            @if (!closed.has(country.name)) {
+                <div class="ml-5 border-l border-surface-300 dark:border-surface-600">
+                    @for (group of country.regulators; track group.name) {
+                        <div class="flex items-center gap-2 pl-2 py-2 bg-surface-50 dark:bg-surface-900 border-b border-surface-100 dark:border-surface-800">
+                            <p-button
+                                [icon]="closed.has(country.name + group.name) ? 'pi pi-chevron-right' : 'pi pi-chevron-down'"
+                                [text]="true"
+                                [rounded]="true"
+                                severity="secondary"
+                                size="small"
+                                [ariaLabel]="group.name"
+                                (onClick)="toggle(country.name + group.name)"
+                            />
+                            <i class="pi pi-building text-surface-500"></i>
+                            <span class="font-semibold text-surface-900 dark:text-surface-0">{{ group.name }}</span>
+                            <span class="text-xs text-surface-500">{{ group.regulations.length }} regulation{{ group.regulations.length === 1 ? '' : 's' }} · {{ group.toFix }} to fix</span>
+                        </div>
+                        @if (!closed.has(country.name + group.name)) {
+                            <div class="ml-5 border-l border-surface-300 dark:border-surface-600">
+                                @for (row of group.regulations; track row.latest.check_id) {
+                                    <div
+                                        class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_10rem_9rem_8rem_4.5rem_4.5rem_2.5rem] gap-1 lg:gap-3 items-center pl-3 pr-1 py-2 border-b border-surface-100 dark:border-surface-800 cursor-pointer hover:bg-surface-50 dark:hover:bg-surface-800"
+                                        (click)="open(row.latest)"
+                                    >
+                                        <div class="min-w-0">
+                                            <div class="flex items-start gap-2">
+                                                <i class="pi pi-file text-surface-400 mt-1"></i>
+                                                <span class="font-semibold text-surface-900 dark:text-surface-0">{{ row.latest.title }}</span>
+                                            </div>
+                                            @if (row.earlier.length || (!showArchived && (row.latest.versions?.length ?? 0) > 1)) {
+                                                <div class="text-xs mt-0.5 ml-6">
+                                                    @if ((row.latest.versions?.length ?? 0) > 1) {
+                                                        <a class="text-primary cursor-pointer hover:underline" (click)="toggleVersions(row.latest, $event)">v{{ row.latest.version?.number }} · {{ row.latest.versions?.length }} versions</a>
+                                                    }
+                                                    @if (row.earlier.length) {
+                                                        <a class="text-primary cursor-pointer hover:underline ml-2" (click)="toggleVersions(row.latest, $event)">{{ row.earlier.length }} earlier run{{ row.earlier.length === 1 ? '' : 's' }}</a>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                        <span class="text-sm truncate">{{ row.latest.source }}</span>
+                                        <span class="text-sm">{{ row.latest.created_at | date: 'd MMM y, HH:mm' }}</span>
+                                        <span>
+                                            <p-tag [value]="statusText[row.latest.status]" [severity]="statusTone[row.latest.status]" />
+                                            @if (row.latest.status === 'waiting') {
+                                                <div class="text-xs text-orange-600 dark:text-orange-300 mt-1">Continues automatically</div>
+                                            } @else if (isRunning(row.latest.status)) {
+                                                <div class="text-xs text-surface-500 mt-1">{{ row.latest.steps[row.latest.step - 1] }}</div>
+                                            }
+                                        </span>
+                                        <span class="lg:text-right font-semibold" [ngClass]="row.latest.counts.to_fix ? 'text-orange-500' : ''">{{ isRunning(row.latest.status) && !row.latest.counts.to_fix ? '–' : row.latest.counts.to_fix }}</span>
+                                        <span class="lg:text-right">{{ isRunning(row.latest.status) && !row.latest.counts.covered ? '–' : row.latest.counts.covered }}</span>
+                                        <span class="lg:text-right">
+                                            @if (!isRunning(row.latest.status)) {
+                                                <p-button
+                                                    [icon]="showArchived ? 'pi pi-replay' : 'pi pi-box'"
+                                                    [text]="true"
+                                                    [rounded]="true"
+                                                    severity="secondary"
+                                                    size="small"
+                                                    [pTooltip]="showArchived ? 'Restore' : 'Archive (hidden from this list, kept for the record)'"
+                                                    tooltipPosition="left"
+                                                    (onClick)="archive(row.latest, $event)"
+                                                />
+                                            }
+                                        </span>
+                                    </div>
+                                    @if (opened.has(row.latest.check_id)) {
+                                        <div class="pl-9 py-1 border-b border-surface-100 dark:border-surface-800 flex flex-col gap-1">
+                                            @if ((row.latest.versions?.length ?? 0) > 1) {
+                                                @for (v of row.latest.versions; track v.check_id) {
+                                                    <a class="text-xs flex flex-wrap gap-3 items-center px-2 py-1 rounded hover:bg-surface-100 dark:hover:bg-surface-800 cursor-pointer" (click)="openId(v.check_id, $event)">
+                                                        <span class="font-semibold w-20"
+                                                            >v{{ v.version }}
+                                                            @if ($first) {
+                                                                (latest)
+                                                            }
+                                                        </span>
+                                                        <span class="text-surface-500 w-36">{{ v.created_at | date: 'd MMM y, HH:mm' }}</span>
+                                                        <span class="text-orange-500 w-16">{{ v.to_fix }} to fix</span>
+                                                        <span class="text-surface-500">{{ v.covered }} covered</span>
+                                                    </a>
+                                                }
+                                            }
+                                            @for (e of row.earlier; track e.check_id) {
+                                                <a class="text-xs flex flex-wrap gap-3 items-center px-2 py-1 rounded hover:bg-surface-100 dark:hover:bg-surface-800 cursor-pointer" (click)="openId(e.check_id, $event)">
+                                                    <span class="font-semibold w-20">Earlier run</span>
+                                                    <span class="text-surface-500 w-36">{{ e.created_at | date: 'd MMM y, HH:mm' }}</span>
+                                                    <span class="text-orange-500 w-16">{{ e.counts.to_fix }} to fix</span>
+                                                    <span class="text-surface-500">{{ e.counts.covered }} covered</span>
+                                                </a>
+                                            }
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+            }
+        }
+    }
+</div>
