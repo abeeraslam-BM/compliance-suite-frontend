@@ -64,17 +64,17 @@ export class Uc15ApiService {
     }
 
     /** POST /v1/analyses: start an analysis from text, HTML or sections (202 with the job). */
-    start(body: AnalysisRequest, idempotencyKey?: string): Observable<StartResponse> {
-        return this.http.post<StartResponse>(`${this.baseUrl}/v1/analyses`, body, { headers: this.idempotency(idempotencyKey) });
+    start(body: AnalysisRequest, idempotencyKey?: string, opts: PollOptions = {}): Observable<StartResponse> {
+        return this.http.post<StartResponse>(`${this.baseUrl}/v1/analyses`, body, { headers: this.idempotency(idempotencyKey), context: this.context(opts) });
     }
 
     /** POST /v1/analyses/upload: start an analysis from PDF or Word files, other fields as JSON in `request`. */
-    upload(files: File[], fields: UploadFields = {}, previousFiles: File[] = [], idempotencyKey?: string): Observable<StartResponse> {
+    upload(files: File[], fields: UploadFields = {}, previousFiles: File[] = [], idempotencyKey?: string, opts: PollOptions = {}): Observable<StartResponse> {
         const form = new FormData();
         files.forEach((f) => form.append('files', f, f.name));
         previousFiles.forEach((f) => form.append('previous_files', f, f.name));
         form.append('request', JSON.stringify(fields));
-        return this.http.post<StartResponse>(`${this.baseUrl}/v1/analyses/upload`, form, { headers: this.idempotency(idempotencyKey) });
+        return this.http.post<StartResponse>(`${this.baseUrl}/v1/analyses/upload`, form, { headers: this.idempotency(idempotencyKey), context: this.context(opts) });
     }
 
     /** POST /v1/analyses/{job_id}/cancel: queued stops now, running stops before its next model call. */

@@ -17,8 +17,8 @@ export const routes: Routes = [
     },
     {
         path: 'new',
-        data: { breadcrumb: 'New Analysis', permission: PERMISSIONS.uc15AnalysisAdd, placeholder: 'Start an analysis from a library regulation or from PDF or Word files.' },
-        loadComponent: placeholder
+        data: { breadcrumb: 'New Analysis', permission: PERMISSIONS.uc15AnalysisAdd },
+        loadComponent: () => import('./pages/new-analysis/new-analysis.component').then((m) => m.NewAnalysisComponent)
     },
     {
         path: 'requirements',
