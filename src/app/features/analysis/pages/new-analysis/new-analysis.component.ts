@@ -33,7 +33,8 @@ interface PreparedVersion {
  * New Analysis: start a UC-15 analysis from a regulation in the library (UC-2) or from PDF or Word
  * files. From the library the screen sends the current version's text and HTML with the
  * regulation and version IDs, and the version before it as `previous_documents`, so UC-15 compares
- * the two. Every option UC-15 takes is shown. The request is measured against the gateway's and
+ * the two. Every option UC-15 takes is shown except `client_document`: UC-15 only reads published
+ * regulation text, so that safeguard stays in the API but not on the screen (decided 7 Dec). The request is measured against the gateway's and
  * UC-15's limits before it is sent. `?regulation=<id>` opens the library tab with that record.
  */
 @Component({
@@ -78,7 +79,6 @@ export class NewAnalysisComponent implements OnInit {
     reference = '';
     publicationDate = '';
     layers: AnalysisKind = 'full';
-    clientDocument = false;
     reanalyse = false;
     selection = false;
     requirementTypes: string[] = [];
@@ -314,7 +314,7 @@ export class NewAnalysisComponent implements OnInit {
 
     /** The options, without empty strings (UC-15's defaults apply) and without a model (UC-15 refuses one). */
     private fields(): UploadFields {
-        const out: UploadFields = { layers: this.layers, client_document: this.clientDocument, reanalyse: this.reanalyse, selection: this.selection };
+        const out: UploadFields = { layers: this.layers, reanalyse: this.reanalyse, selection: this.selection };
         if (this.title.trim()) out.document_title = this.title.trim().slice(0, 500);
         if (this.regulator.trim()) out.regulator = this.regulator.trim().slice(0, 300);
         if (this.reference.trim()) out.reference = this.reference.trim().slice(0, 300);

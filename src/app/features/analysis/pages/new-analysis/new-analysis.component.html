@@ -152,13 +152,6 @@
 
         <div class="mt-4 flex flex-col gap-3">
             <div class="flex items-start gap-2">
-                <p-checkbox inputId="client" [binary]="true" [(ngModel)]="clientDocument" (ngModelChange)="changed()" />
-                <label for="client" class="text-sm">
-                    <span class="font-medium">A client's own document</span>
-                    <span class="block text-xs text-surface-500">Read only by models running on our own servers, never a hosted one. If none is set up, the analysis stops before any model reads it.</span>
-                </label>
-            </div>
-            <div class="flex items-start gap-2">
                 <p-checkbox inputId="reanalyse" [binary]="true" [(ngModel)]="reanalyse" (ngModelChange)="changed()" />
                 <label for="reanalyse" class="text-sm">
                     <span class="font-medium">Analyse every section</span>
