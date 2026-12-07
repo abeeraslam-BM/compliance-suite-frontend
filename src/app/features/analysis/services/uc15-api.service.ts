@@ -1,0 +1,172 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams, HttpResponse } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
+import { SUPPRESS_ERROR_TOAST } from '@/core/interceptors/globalinterceptor.interceptor';
+import {
+    AboutResponse,
+    Activity,
+    ActivityFilters,
+    ActivityResponse,
+    AnalysisListResponse,
+    AnalysisRequest,
+    ArchiveResponse,
+    ExportFile,
+    ExportFormat,
+    ExportTable,
+    FlagsResponse,
+    Job,
+    JobView,
+    Page,
+    RequirementDetail,
+    RequirementFilters,
+    RequirementRow,
+    SectionsResponse,
+    StartResponse,
+    UploadFields
+} from '../models/analysis.model';
+
+/** Options for reads that may run on a timer. */
+export interface PollOptions {
+    /** A failure shows no error toast (the screen shows its own state). */
+    quiet?: boolean;
+}
+
+/**
+ * The UC-15 service, through the suite gateway at /uc15api (proxy.conf.json in development,
+ * nginx.conf in the container; UC-15 answers only calls the gateway signs, docs/11 §5). One method
+ * per gateway route in compliance-suite-gateway/gateway/routes/uc15.yaml; the docstring of each
+ * names the UC-15 route. Corrections, the review queue and pause/resume are left out until UC-15
+ * opens them to people.
+ */
+@Injectable({ providedIn: 'root' })
+export class Uc15ApiService {
+    readonly baseUrl = '/uc15api';
+    private http = inject(HttpClient);
+
+    // ── analyses ────────────────────────────────────────────────────────
+
+    /** GET /v1/analyses: the caller's analyses, one row per regulation with its earlier versions. */
+    analyses(archived = false, opts: PollOptions = {}): Observable<AnalysisListResponse> {
+        return this.http.get<AnalysisListResponse>(`${this.baseUrl}/v1/analyses`, { params: new HttpParams().set('archived', archived), context: this.context(opts) });
+    }
+
+    /** GET /v1/analyses/activity: the caller's analyses that ended in the last 7 days (at most 30). */
+    activity(opts: PollOptions = {}): Observable<ActivityResponse> {
+        return this.http.get<ActivityResponse>(`${this.baseUrl}/v1/analyses/activity`, { context: this.context(opts) });
+    }
+
+    /** GET /v1/analyses/{job_id}: state and progress; summary counts and the AI disclosure once done. */
+    analysis(jobId: string, opts: PollOptions = {}): Observable<JobView> {
+        return this.http.get<JobView>(this.job(jobId), { context: this.context(opts) });
+    }
+
+    /** POST /v1/analyses: start an analysis from text, HTML or sections (202 with the job). */
+    start(body: AnalysisRequest, idempotencyKey?: string): Observable<StartResponse> {
+        return this.http.post<StartResponse>(`${this.baseUrl}/v1/analyses`, body, { headers: this.idempotency(idempotencyKey) });
+    }
+
+    /** POST /v1/analyses/upload: start an analysis from PDF or Word files, other fields as JSON in `request`. */
+    upload(files: File[], fields: UploadFields = {}, previousFiles: File[] = [], idempotencyKey?: string): Observable<StartResponse> {
+        const form = new FormData();
+        files.forEach((f) => form.append('files', f, f.name));
+        previousFiles.forEach((f) => form.append('previous_files', f, f.name));
+        form.append('request', JSON.stringify(fields));
+        return this.http.post<StartResponse>(`${this.baseUrl}/v1/analyses/upload`, form, { headers: this.idempotency(idempotencyKey) });
+    }
+
+    /** POST /v1/analyses/{job_id}/cancel: queued stops now, running stops before its next model call. */
+    cancel(jobId: string): Observable<Job> {
+        return this.http.post<Job>(`${this.job(jobId)}/cancel`, null);
+    }
+
+    /** POST /v1/analyses/{job_id}/archive: hide an ended analysis from the list. */
+    archive(jobId: string): Observable<ArchiveResponse> {
+        return this.http.post<ArchiveResponse>(`${this.job(jobId)}/archive`, null);
+    }
+
+    /** POST /v1/analyses/{job_id}/restore: show an archived analysis again. */
+    restore(jobId: string): Observable<ArchiveResponse> {
+        return this.http.post<ArchiveResponse>(`${this.job(jobId)}/restore`, null);
+    }
+
+    // ── a finished result ───────────────────────────────────────────────
+
+    /** GET /v1/analyses/{job_id}/requirements: a page of requirements, each with its activity's headline. */
+    requirements(jobId: string, filters: RequirementFilters = {}): Observable<Page<RequirementRow>> {
+        return this.http.get<Page<RequirementRow>>(`${this.job(jobId)}/requirements`, { params: this.params(filters) });
+    }
+
+    /** GET /v1/analyses/{job_id}/requirements/{local_id}: one requirement, its activity and its source text. */
+    requirement(jobId: string, localId: string): Observable<RequirementDetail> {
+        return this.http.get<RequirementDetail>(`${this.job(jobId)}/requirements/${encodeURIComponent(localId)}`);
+    }
+
+    /** GET /v1/analyses/{job_id}/activities: a page of activity decisions (needed ones by default). */
+    activities(jobId: string, filters: ActivityFilters = {}): Observable<Page<Activity>> {
+        return this.http.get<Page<Activity>>(`${this.job(jobId)}/activities`, { params: this.params(filters) });
+    }
+
+    /** GET /v1/analyses/{job_id}/flags: flagged sections, failed steps, selection, gap check, reviewer. */
+    flags(jobId: string): Observable<FlagsResponse> {
+        return this.http.get<FlagsResponse>(`${this.job(jobId)}/flags`);
+    }
+
+    /** GET /v1/analyses/{job_id}/sections: each section's comparison status and how each document was read. */
+    sections(jobId: string): Observable<SectionsResponse> {
+        return this.http.get<SectionsResponse>(`${this.job(jobId)}/sections`);
+    }
+
+    /** GET /v1/analyses/{job_id}/export: the result as Excel, CSV (one table) or JSON, with the AI notice. */
+    export(jobId: string, format: ExportFormat = 'xlsx', table: ExportTable = 'requirements'): Observable<ExportFile> {
+        let params = new HttpParams().set('format', format);
+        if (format === 'csv') params = params.set('table', table);
+        return this.http
+            .get(`${this.job(jobId)}/export`, { params, observe: 'response', responseType: 'blob' })
+            .pipe(map((res: HttpResponse<Blob>) => ({ blob: res.body ?? new Blob(), fileName: fileNameOf(res.headers.get('Content-Disposition'), `${jobId}.${format}`) })));
+    }
+
+    // ── service ─────────────────────────────────────────────────────────
+
+    /** GET /v1/about: prompt versions, catalogue models, storage on or off (needs SUITE.HEALTH:VIEW). */
+    about(opts: PollOptions = {}): Observable<AboutResponse> {
+        return this.http.get<AboutResponse>(`${this.baseUrl}/v1/about`, { context: this.context(opts) });
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────
+
+    private job(jobId: string): string {
+        return `${this.baseUrl}/v1/analyses/${encodeURIComponent(jobId)}`;
+    }
+
+    private context(opts: PollOptions): HttpContext {
+        return new HttpContext().set(SUPPRESS_ERROR_TOAST, !!opts.quiet);
+    }
+
+    private idempotency(key?: string): HttpHeaders | undefined {
+        return key ? new HttpHeaders({ 'Idempotency-Key': key }) : undefined;
+    }
+
+    /** Query parameters from a filter object; empty, null and undefined values are left out. */
+    private params(filters: object): HttpParams {
+        let params = new HttpParams();
+        for (const [k, v] of Object.entries(filters)) {
+            if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
+        }
+        return params;
+    }
+}
+
+/** The file name from Content-Disposition: the UTF-8 `filename*` when present, else `filename`. */
+function fileNameOf(header: string | null, fallback: string): string {
+    if (!header) return fallback;
+    const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header);
+    if (utf8) {
+        try {
+            return decodeURIComponent(utf8[1].trim());
+        } catch {
+            /* fall through to the plain name */
+        }
+    }
+    const plain = /filename="?([^";]+)"?/i.exec(header);
+    return plain ? plain[1].trim() : fallback;
+}
