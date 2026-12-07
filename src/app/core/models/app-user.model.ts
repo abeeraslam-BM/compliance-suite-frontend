@@ -34,6 +34,9 @@ export const PERMISSIONS = {
 
     uc15AnalysisView: 'UC15.ANALYSIS:VIEW',
     uc15AnalysisAdd: 'UC15.ANALYSIS:ADD',
+    uc15AnalysisEdit: 'UC15.ANALYSIS:EDIT',
+    uc15AnalysisExport: 'UC15.ANALYSIS:EXPORT',
+    uc15ServiceEdit: 'UC15.SERVICE:EDIT',
     uc15CorrectionAdd: 'UC15.CORRECTION:ADD',
     uc15CorrectionApprove: 'UC15.CORRECTION:APPROVE',
 

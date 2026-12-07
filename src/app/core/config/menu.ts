@@ -38,6 +38,7 @@ export const MENU: MenuRouteInfo[] = [
 
     row(4, 'ANA', 'Compliance Analysis', null, null, null),
     row(41, 'ANAQUE', 'Analysis Queue', '/analysis/queue', 'pi pi-play-circle', 4, P.uc15AnalysisView),
+    row(44, 'ANANEW', 'New Analysis', '/analysis/new', 'pi pi-plus-circle', 4, P.uc15AnalysisAdd),
     row(42, 'ANAREQ', 'Requirement Register', '/analysis/requirements', 'pi pi-check-square', 4, P.uc15AnalysisView),
     row(43, 'ANAACT', 'Activity Register', '/analysis/activities', 'pi pi-list-check', 4, P.uc15AnalysisView),
 
