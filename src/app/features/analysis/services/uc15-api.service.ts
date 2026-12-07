@@ -95,36 +95,36 @@ export class Uc15ApiService {
     // ── a finished result ───────────────────────────────────────────────
 
     /** GET /v1/analyses/{job_id}/requirements: a page of requirements, each with its activity's headline. */
-    requirements(jobId: string, filters: RequirementFilters = {}): Observable<Page<RequirementRow>> {
-        return this.http.get<Page<RequirementRow>>(`${this.job(jobId)}/requirements`, { params: this.params(filters) });
+    requirements(jobId: string, filters: RequirementFilters = {}, opts: PollOptions = {}): Observable<Page<RequirementRow>> {
+        return this.http.get<Page<RequirementRow>>(`${this.job(jobId)}/requirements`, { params: this.params(filters), context: this.context(opts) });
     }
 
     /** GET /v1/analyses/{job_id}/requirements/{local_id}: one requirement, its activity and its source text. */
-    requirement(jobId: string, localId: string): Observable<RequirementDetail> {
-        return this.http.get<RequirementDetail>(`${this.job(jobId)}/requirements/${encodeURIComponent(localId)}`);
+    requirement(jobId: string, localId: string, opts: PollOptions = {}): Observable<RequirementDetail> {
+        return this.http.get<RequirementDetail>(`${this.job(jobId)}/requirements/${encodeURIComponent(localId)}`, { context: this.context(opts) });
     }
 
     /** GET /v1/analyses/{job_id}/activities: a page of activity decisions (needed ones by default). */
-    activities(jobId: string, filters: ActivityFilters = {}): Observable<Page<Activity>> {
-        return this.http.get<Page<Activity>>(`${this.job(jobId)}/activities`, { params: this.params(filters) });
+    activities(jobId: string, filters: ActivityFilters = {}, opts: PollOptions = {}): Observable<Page<Activity>> {
+        return this.http.get<Page<Activity>>(`${this.job(jobId)}/activities`, { params: this.params(filters), context: this.context(opts) });
     }
 
     /** GET /v1/analyses/{job_id}/flags: flagged sections, failed steps, selection, gap check, reviewer. */
-    flags(jobId: string): Observable<FlagsResponse> {
-        return this.http.get<FlagsResponse>(`${this.job(jobId)}/flags`);
+    flags(jobId: string, opts: PollOptions = {}): Observable<FlagsResponse> {
+        return this.http.get<FlagsResponse>(`${this.job(jobId)}/flags`, { context: this.context(opts) });
     }
 
     /** GET /v1/analyses/{job_id}/sections: each section's comparison status and how each document was read. */
-    sections(jobId: string): Observable<SectionsResponse> {
-        return this.http.get<SectionsResponse>(`${this.job(jobId)}/sections`);
+    sections(jobId: string, opts: PollOptions = {}): Observable<SectionsResponse> {
+        return this.http.get<SectionsResponse>(`${this.job(jobId)}/sections`, { context: this.context(opts) });
     }
 
     /** GET /v1/analyses/{job_id}/export: the result as Excel, CSV (one table) or JSON, with the AI notice. */
-    export(jobId: string, format: ExportFormat = 'xlsx', table: ExportTable = 'requirements'): Observable<ExportFile> {
+    export(jobId: string, format: ExportFormat = 'xlsx', table: ExportTable = 'requirements', opts: PollOptions = {}): Observable<ExportFile> {
         let params = new HttpParams().set('format', format);
         if (format === 'csv') params = params.set('table', table);
         return this.http
-            .get(`${this.job(jobId)}/export`, { params, observe: 'response', responseType: 'blob' })
+            .get(`${this.job(jobId)}/export`, { params, observe: 'response', responseType: 'blob', context: this.context(opts) })
             .pipe(map((res: HttpResponse<Blob>) => ({ blob: res.body ?? new Blob(), fileName: fileNameOf(res.headers.get('Content-Disposition'), `${jobId}.${format}`) })));
     }
 

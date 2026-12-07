@@ -90,7 +90,7 @@
                                 <span class="truncate"
                                     ><i class="pi pi-file mr-2 text-surface-400"></i>{{ f.name }} <span class="text-xs text-surface-400">{{ fmtBytes(f.size) }}</span></span
                                 >
-                                <p-button icon="pi pi-times" size="small" [text]="true" [rounded]="true" severity="secondary" (onClick)="removeFile(f, 'files')" pTooltip="Remove" />
+                                <p-button icon="pi pi-times" size="small" [text]="true" [rounded]="true" severity="secondary" (onClick)="removeFile(f, 'files')" pTooltip="Remove" ariaLabel="Remove" />
                             </li>
                         </ul>
                     </div>
@@ -114,7 +114,7 @@
                                 <span class="truncate"
                                     ><i class="pi pi-file mr-2 text-surface-400"></i>{{ f.name }} <span class="text-xs text-surface-400">{{ fmtBytes(f.size) }}</span></span
                                 >
-                                <p-button icon="pi pi-times" size="small" [text]="true" [rounded]="true" severity="secondary" (onClick)="removeFile(f, 'previous')" pTooltip="Remove" />
+                                <p-button icon="pi pi-times" size="small" [text]="true" [rounded]="true" severity="secondary" (onClick)="removeFile(f, 'previous')" pTooltip="Remove" ariaLabel="Remove" />
                             </li>
                         </ul>
                     </div>

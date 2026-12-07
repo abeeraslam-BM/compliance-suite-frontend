@@ -1,4 +1,4 @@
-import { Job, JobState, ResultStatus } from '../models/analysis.model';
+import { Disposition, Job, JobState, Priority, ResultStatus } from '../models/analysis.model';
 
 export type TagSeverity = 'success' | 'secondary' | 'info' | 'warn' | 'danger' | 'contrast';
 
@@ -70,4 +70,46 @@ export function fmtElapsed(from: string | null | undefined, to?: string | null):
     const m = Math.max(0, Math.round((end - start) / 60000));
     if (m < 60) return `${m}m`;
     return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+/** What each disposition means to a reader. */
+export const DISPOSITION_LABEL: Record<Disposition, string> = {
+    OBL: 'Obligation',
+    COND: 'Conditional',
+    REG: 'About the regulator',
+    DEF: 'Definition',
+    INFO: 'Information'
+};
+
+export const DISPOSITION_SEVERITY: Record<Disposition, TagSeverity> = {
+    OBL: 'danger',
+    COND: 'warn',
+    REG: 'info',
+    DEF: 'secondary',
+    INFO: 'secondary'
+};
+
+export const PRIORITY_SEVERITY: Record<Priority, TagSeverity> = {
+    High: 'danger',
+    Medium: 'warn',
+    Low: 'secondary'
+};
+
+/** "Obligation", or the code itself when UC-15 sends one this screen doesn't know. */
+export function dispositionLabel(d: string | null | undefined): string {
+    return (d && DISPOSITION_LABEL[d as Disposition]) || d || '—';
+}
+
+export function dispositionSeverity(d: string | null | undefined): TagSeverity {
+    return (d && DISPOSITION_SEVERITY[d as Disposition]) || 'secondary';
+}
+
+export function prioritySeverity(p: string | null | undefined): TagSeverity {
+    return (p && PRIORITY_SEVERITY[p as Priority]) || 'secondary';
+}
+
+/** "$0.42" ("$0.0031" below a cent), or an em-dash. */
+export function fmtCost(value: number | null | undefined): string {
+    if (value == null) return '—';
+    return '$' + value.toFixed(value > 0 && value < 0.01 ? 4 : 2);
 }

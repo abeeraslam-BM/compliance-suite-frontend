@@ -9,7 +9,7 @@
                 <p-toggleswitch [(ngModel)]="archived" (onChange)="toggleArchived()" />
                 Archived
             </label>
-            <p-button icon="pi pi-refresh" severity="secondary" [text]="true" [rounded]="true" (onClick)="load()" [loading]="loading()" pTooltip="Reload" />
+            <p-button icon="pi pi-refresh" severity="secondary" [text]="true" [rounded]="true" (onClick)="load()" [loading]="loading()" pTooltip="Reload" ariaLabel="Reload" />
             <p-button label="New Analysis" icon="pi pi-plus" routerLink="/analysis/new" />
         </div>
     </div>

@@ -32,7 +32,7 @@ export const routes: Routes = [
     },
     {
         path: ':jobId',
-        data: { breadcrumb: 'Analysis', permission: PERMISSIONS.uc15AnalysisView, placeholder: 'One analysis: requirements, activities, flags, sections and export.' },
-        loadComponent: placeholder
+        data: { breadcrumb: 'Analysis', permission: PERMISSIONS.uc15AnalysisView },
+        loadComponent: () => import('./pages/detail/analysis-detail.component').then((m) => m.AnalysisDetailComponent)
     }
 ];
