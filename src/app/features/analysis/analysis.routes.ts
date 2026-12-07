@@ -12,8 +12,8 @@ export const routes: Routes = [
     { path: '', redirectTo: 'queue', pathMatch: 'full' },
     {
         path: 'queue',
-        data: { breadcrumb: 'Analysis Queue', permission: PERMISSIONS.uc15AnalysisView, placeholder: 'Your analyses with their state and progress; cancel, archive and restore; start a new analysis.' },
-        loadComponent: placeholder
+        data: { breadcrumb: 'Analysis Queue', permission: PERMISSIONS.uc15AnalysisView },
+        loadComponent: () => import('./pages/queue/analysis-queue.component').then((m) => m.AnalysisQueueComponent)
     },
     {
         path: 'new',

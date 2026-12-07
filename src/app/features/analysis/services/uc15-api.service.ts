@@ -25,9 +25,12 @@ import {
     UploadFields
 } from '../models/analysis.model';
 
-/** Options for reads that may run on a timer. */
+/**
+ * Options for a call. The suite's error toast expects another error shape and can't read UC-15's,
+ * so screens pass `quiet` and show `uc15ErrorText(err)` themselves.
+ */
 export interface PollOptions {
-    /** A failure shows no error toast (the screen shows its own state). */
+    /** A failure shows no error toast (the screen shows its own message). */
     quiet?: boolean;
 }
 
@@ -75,18 +78,18 @@ export class Uc15ApiService {
     }
 
     /** POST /v1/analyses/{job_id}/cancel: queued stops now, running stops before its next model call. */
-    cancel(jobId: string): Observable<Job> {
-        return this.http.post<Job>(`${this.job(jobId)}/cancel`, null);
+    cancel(jobId: string, opts: PollOptions = {}): Observable<Job> {
+        return this.http.post<Job>(`${this.job(jobId)}/cancel`, null, { context: this.context(opts) });
     }
 
     /** POST /v1/analyses/{job_id}/archive: hide an ended analysis from the list. */
-    archive(jobId: string): Observable<ArchiveResponse> {
-        return this.http.post<ArchiveResponse>(`${this.job(jobId)}/archive`, null);
+    archive(jobId: string, opts: PollOptions = {}): Observable<ArchiveResponse> {
+        return this.http.post<ArchiveResponse>(`${this.job(jobId)}/archive`, null, { context: this.context(opts) });
     }
 
     /** POST /v1/analyses/{job_id}/restore: show an archived analysis again. */
-    restore(jobId: string): Observable<ArchiveResponse> {
-        return this.http.post<ArchiveResponse>(`${this.job(jobId)}/restore`, null);
+    restore(jobId: string, opts: PollOptions = {}): Observable<ArchiveResponse> {
+        return this.http.post<ArchiveResponse>(`${this.job(jobId)}/restore`, null, { context: this.context(opts) });
     }
 
     // ── a finished result ───────────────────────────────────────────────
