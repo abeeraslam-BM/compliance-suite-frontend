@@ -24,6 +24,7 @@
                 </div>
             </div>
             <div class="flex items-center gap-2">
+                <app-analyse-button [regulationId]="reg.id" />
                 <p-button label="Edit" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="openEdit()" />
                 <a *ngIf="reg.document_url" [href]="reg.document_url" target="_blank" rel="noopener noreferrer">
                     <p-button label="Source" icon="pi pi-external-link" size="small" severity="secondary" [outlined]="true" />
@@ -61,6 +62,7 @@
         <p-tabs value="document">
             <p-tablist>
                 <p-tab value="document">Document</p-tab>
+                <p-tab value="requirements">Requirements</p-tab>
                 <p-tab value="versions">Versions ({{ versions().length }})</p-tab>
                 <p-tab value="details">Details</p-tab>
             </p-tablist>
@@ -71,6 +73,10 @@
                         <p-button label="Back to current" [text]="true" size="small" (onClick)="viewedVersion.set(null)" />
                     </div>
                     <app-document-viewer [html]="viewedVersion()?.content_html ?? reg.document_html" [text]="viewedVersion()?.content_text ?? null" [documentUrl]="reg.document_url" />
+                </p-tabpanel>
+
+                <p-tabpanel value="requirements">
+                    <app-regulation-analyses [regulationId]="reg.id" />
                 </p-tabpanel>
 
                 <p-tabpanel value="versions">

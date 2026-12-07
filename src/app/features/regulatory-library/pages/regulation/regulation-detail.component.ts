@@ -16,6 +16,8 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { AnalyseButtonComponent } from '@/features/analysis/components/analyse-button/analyse-button.component';
+import { RegulationAnalysesComponent } from '@/features/analysis/components/regulation-analyses/regulation-analyses.component';
 import { DocumentViewerComponent } from '../../components/document-viewer/document-viewer.component';
 import { ActiveVersionResponse, RegulationDetail, RegulationVersion, UpdateRegulationBody } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
@@ -53,7 +55,9 @@ type EditSnapshot = Record<EditKey, string | number | null>;
         InputNumberModule,
         DatePickerModule,
         ConfirmDialogModule,
-        DocumentViewerComponent
+        DocumentViewerComponent,
+        AnalyseButtonComponent,
+        RegulationAnalysesComponent
     ],
     providers: [ConfirmationService],
     templateUrl: './regulation-detail.component.html'

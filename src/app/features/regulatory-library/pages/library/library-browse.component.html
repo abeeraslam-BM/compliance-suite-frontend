@@ -157,7 +157,7 @@
                                     <app-document-viewer [html]="reg.document_html" [documentUrl]="reg.document_url" [height]="560" />
                                 </p-tabpanel>
                                 <p-tabpanel value="requirements">
-                                    <div class="text-sm text-surface-500 py-6 text-center">Requirements come from Compliance Analysis (UC-15). This screen stores and shows the regulation; it does not analyse it.</div>
+                                    <app-regulation-analyses [regulationId]="reg.id" />
                                 </p-tabpanel>
                                 <p-tabpanel value="versions">
                                     <div *ngIf="loadingVersions()" class="text-surface-400 text-sm py-6 text-center"><i class="pi pi-spin pi-spinner mr-2"></i>Loading versions</div>

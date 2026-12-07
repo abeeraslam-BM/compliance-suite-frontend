@@ -9,6 +9,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
+import { RegulationAnalysesComponent } from '@/features/analysis/components/regulation-analyses/regulation-analyses.component';
 import { DocumentViewerComponent } from '../../components/document-viewer/document-viewer.component';
 import { LibraryTreeComponent } from '../../components/library-tree/library-tree.component';
 import { LibraryNode, Regulation, RegulationDetail, RegulationVersion } from '../../models/regulatory.model';
@@ -28,7 +29,7 @@ const PAGE_SIZE = 15;
 @Component({
     selector: 'app-library-browse',
     standalone: true,
-    imports: [CommonModule, RouterModule, ButtonModule, TableModule, TagModule, TabsModule, TooltipModule, DocumentViewerComponent, LibraryTreeComponent],
+    imports: [CommonModule, RouterModule, ButtonModule, TableModule, TagModule, TabsModule, TooltipModule, DocumentViewerComponent, LibraryTreeComponent, RegulationAnalysesComponent],
     templateUrl: './library-browse.component.html'
 })
 export class LibraryBrowseComponent implements OnInit {
