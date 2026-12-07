@@ -32,10 +32,15 @@ Three services, each started from its own repository:
 .venv\Scripts\python -m uvicorn apis.pipeline_api:app --host 127.0.0.1 --port 8000
 # UC-108_policy-module_backend: the policy API (docs/09 for its database and .env)
 .venv\Scripts\python -m uvicorn api.app:app --host 127.0.0.1 --port 8108
+# uc-15-requirements-and-activities: the UC-15 API, reached only through the gateway (docs/11 §5)
+venv\Scripts\python.exe -m uvicorn api.app:create_app --factory --host 127.0.0.1 --port 8015
+# compliance-suite-gateway: nginx on 8080, holds UC-15's gateway key
+C:\tools\nginx\nginx.exe -p gateway -c nginx.conf
 ```
 
-`proxy.conf.json` maps `/auth` to 8090, `/crawlerapi` to 8000 and `/policyapi` to 8108. When the
-suite gateway runs, all three prefixes point at it (port 8080) instead.
+`proxy.conf.json` maps `/auth` to 8090, `/crawlerapi` to 8000, `/policyapi` to 8108, and
+`/uc15api` to the suite gateway on 8080 (UC-15 refuses calls without the gateway's key, which never
+reaches the browser). When the gateway fronts everything, all four prefixes point at it.
 
 Sign in with an account created in the identity service (`python -m app.cli create-user`). Roles
 in the alpha: `officer` (the compliance screens) and `admin` (users, settings and health). An
@@ -90,7 +95,7 @@ src/app/pages/                    login, not found
 
 ```
 docker build -t compliance-suite-frontend .
-docker run -p 8081:80 -e IDENTITY_UPSTREAM=identity-host:8090 -e CRAWLER_API_UPSTREAM=api-host:8000 -e POLICY_API_UPSTREAM=policy-host:8108 compliance-suite-frontend
+docker run -p 8081:80 -e IDENTITY_UPSTREAM=identity-host:8090 -e CRAWLER_API_UPSTREAM=api-host:8000 -e POLICY_API_UPSTREAM=policy-host:8108 -e UC15_API_UPSTREAM=gateway-host:8080 compliance-suite-frontend
 ```
 
 ## Conventions

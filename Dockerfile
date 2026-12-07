@@ -23,6 +23,8 @@ FROM nginx:alpine
 ENV IDENTITY_UPSTREAM=localhost:8090
 ENV CRAWLER_API_UPSTREAM=localhost:8000
 ENV POLICY_API_UPSTREAM=localhost:8108
+# UC-15 is reached through the suite gateway, never directly (docs/13)
+ENV UC15_API_UPSTREAM=localhost:8080
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 COPY --from=build /app/dist/*/browser /usr/share/nginx/html

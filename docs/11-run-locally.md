@@ -14,7 +14,8 @@ npm start
 ```
 
 Node 20. `npm start` serves `http://localhost:4200` and proxies `/auth`, `/crawlerapi` and
-`/policyapi` to the ports below (`proxy.conf.json`). Nothing in the front end needs a `.env`.
+`/policyapi` to the ports below, and `/uc15api` to the suite gateway (`proxy.conf.json`, section 5).
+Nothing in the front end needs a `.env`.
 
 ## 2. The identity service (sign-in, users, roles), port 8090
 
@@ -75,7 +76,32 @@ commented out. Browsing the regulatory library from New regulation check needs t
 library (the X2 library database or its web API), which a local crawler database does not
 provide; see `docs/09-uc108-port.md`.
 
-## 5. Check
+## 5. UC-15 (compliance analysis), port 8015, through the gateway on 8080
+
+UC-15 differs from the other two: it answers only calls that carry the suite gateway's secret key,
+and that key lives in the gateway, never in the browser. So `/uc15api` is proxied to the gateway
+(`http://localhost:8080`, prefix kept), not to UC-15. The gateway checks the sign-in cookie with the
+identity service, adds the key and who the person is, and forwards the call. Both need the identity
+service from step 2.
+
+From the `uc-15-requirements-and-activities` repository (its own `venv`, its `.env` with the model
+key, and `config/uc15.yml` with the gateway header names; the gateway README's task 17):
+
+```
+venv\Scripts\python.exe -m uvicorn api.app:create_app --factory --host 127.0.0.1 --port 8015
+```
+
+From the `compliance-suite-gateway` repository (nginx for Windows, `gateway\secrets.conf` holding
+UC-15's gateway key):
+
+```
+C:\tools\nginx\nginx.exe -p gateway -c nginx.conf
+```
+
+Stop the gateway with the same command plus `-s stop`. Sign in as an account with the `officer`
+role to use the analysis screens.
+
+## 6. Check
 
 Sign in at `http://localhost:4200` as the account from step 2. Administration, Service Health
 shows three green cards. Then follow the check lists at the end of docs/08, 09 and 10.
