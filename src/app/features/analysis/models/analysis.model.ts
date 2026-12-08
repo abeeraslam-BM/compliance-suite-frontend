@@ -153,6 +153,29 @@ export interface AnalysisRequest {
     layers?: AnalysisKind;
     /** A client's own document: local models only (the job stops if none is set up). */
     client_document?: boolean;
+    /** A shortlist entry from GET /v1/options (B3); left out, UC-15's configured models run. Activities follow it. */
+    extractor?: string;
+    /** A shortlist reviewer from another model family than the extractor. */
+    reviewer?: string;
+}
+
+/** One approved model a person may pick (GET /v1/options). */
+export interface ModelOption {
+    model: string;
+    label: string;
+    /** standard: meets the default bar; assisted: finds about 85% of what the default finds; alternative. */
+    tier: 'standard' | 'assisted' | 'alternative' | string;
+    family: string;
+    default: boolean;
+    /** Only present (false) for a reviewer offered with its label flags off. */
+    label_flags?: boolean;
+}
+
+/** GET /v1/options: empty lists when UC-15 offers no choice. */
+export interface ModelOptions {
+    extractors: ModelOption[];
+    reviewers: ModelOption[];
+    rules: { activities: string; reviewer: string };
 }
 
 /** The `request` part of POST /v1/analyses/upload: the JSON fields without the documents. */

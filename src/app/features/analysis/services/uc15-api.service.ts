@@ -28,7 +28,8 @@ import {
     RequirementRow,
     SectionsResponse,
     StartResponse,
-    UploadFields
+    UploadFields,
+    ModelOptions
 } from '../models/analysis.model';
 
 /**
@@ -163,6 +164,11 @@ export class Uc15ApiService {
         return this.http
             .get(`${this.baseUrl}/v1/register/export`, { params, observe: 'response', responseType: 'blob', context: this.context(opts) })
             .pipe(map((res: HttpResponse<Blob>) => ({ blob: res.body ?? new Blob(), fileName: fileNameOf(res.headers.get('Content-Disposition'), `register.${format}`) })));
+    }
+
+    /** GET /v1/options: the approved models a person may pick for an analysis (needs UC15.ANALYSIS:ADD). */
+    modelOptions(opts: PollOptions = {}): Observable<ModelOptions> {
+        return this.http.get<ModelOptions>(`${this.baseUrl}/v1/options`, { context: this.context(opts) });
     }
 
     // ── service ─────────────────────────────────────────────────────────

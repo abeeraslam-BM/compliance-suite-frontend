@@ -17,30 +17,56 @@
             <p-tabpanel value="library">
                 <div *ngIf="libraryError()" class="p-4 mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm"><i class="pi pi-exclamation-triangle mr-2"></i>{{ libraryError() }}</div>
 
-                <label class="block text-sm font-medium mb-2" for="regulation">Regulation</label>
-                <p-select
-                    inputId="regulation"
-                    [options]="regulationOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [(ngModel)]="regulationId"
-                    (ngModelChange)="pickRegulation($event)"
-                    [filter]="true"
-                    filterBy="search"
-                    [virtualScroll]="regulationOptions().length > 100"
-                    [virtualScrollItemSize]="44"
-                    [loading]="loadingRegulations()"
-                    [showClear]="true"
-                    placeholder="Search the library by title, reference or regulator"
-                    styleClass="w-full"
-                >
-                    <ng-template let-o pTemplate="item">
-                        <div class="min-w-0">
-                            <div class="truncate">{{ o.label }}</div>
-                            <div class="text-[11px] text-surface-400 truncate">{{ o.regulator }}</div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2" for="libraryRegulator">Regulator</label>
+                        <p-select
+                            inputId="libraryRegulator"
+                            [options]="libraryRegulators()"
+                            optionLabel="label"
+                            optionValue="value"
+                            [(ngModel)]="libraryRegulator"
+                            (ngModelChange)="pickLibraryRegulator()"
+                            [filter]="true"
+                            [showClear]="true"
+                            placeholder="Choose a regulator"
+                            styleClass="w-full"
+                        />
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium mb-2" for="regulation">Regulation</label>
+                        <p-select
+                            inputId="regulation"
+                            [options]="regulationOptions()"
+                            optionLabel="label"
+                            optionValue="value"
+                            [(ngModel)]="regulationId"
+                            (ngModelChange)="pickRegulation($event)"
+                            [filter]="true"
+                            filterBy="search"
+                            [virtualScroll]="regulationOptions().length > 100"
+                            [virtualScrollItemSize]="44"
+                            [loading]="loadingRegulations()"
+                            [disabled]="!libraryRegulator"
+                            [showClear]="true"
+                            [placeholder]="libraryRegulator ? 'Search the regulations listed by title or reference' : 'Choose a regulator first'"
+                            emptyMessage="No regulations from this regulator in the library"
+                            emptyFilterMessage="None of the regulations listed match. Load more, or open the record from the Compliance Library and press Analyse."
+                            styleClass="w-full"
+                        >
+                            <ng-template let-o pTemplate="item">
+                                <div class="min-w-0">
+                                    <div class="truncate">{{ o.label }}</div>
+                                    <div class="text-[11px] text-surface-400 truncate">{{ o.regulator }}</div>
+                                </div>
+                            </ng-template>
+                        </p-select>
+                        <div *ngIf="libraryRegulator && regulationTotal()" class="flex flex-wrap items-center gap-2 mt-1 text-xs text-surface-500">
+                            <span>Showing {{ regulations().length.toLocaleString('en-GB') }} of {{ regulationTotal().toLocaleString('en-GB') }}, newest first</span>
+                            <p-button *ngIf="regulations().length < regulationTotal()" label="Load 50 more" size="small" [link]="true" [disabled]="loadingRegulations()" (onClick)="loadMoreRegulations()" />
                         </div>
-                    </ng-template>
-                </p-select>
+                    </div>
+                </div>
 
                 <div *ngIf="loadingVersions()" class="py-4 text-sm text-surface-400"><i class="pi pi-spin pi-spinner mr-2"></i>Reading the regulation's versions</div>
 
@@ -148,6 +174,36 @@
         <div class="mt-4">
             <div class="text-sm font-medium mb-1">What to produce</div>
             <p-selectbutton [options]="layerOptions" optionLabel="label" optionValue="value" [(ngModel)]="layers" (ngModelChange)="changed()" [allowEmpty]="false" />
+        </div>
+
+        <div class="mt-4" *ngIf="modelOptions() as opts">
+            <div class="text-sm font-medium mb-1">Models</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-surface-500 mb-1" for="extractor">Finds requirements and designs activities</label>
+                    <p-select inputId="extractor" [options]="opts.extractors" optionLabel="label" optionValue="model" [(ngModel)]="extractor" (ngModelChange)="pickExtractor()" styleClass="w-full">
+                        <ng-template let-o #item>
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span>{{ o.label }}</span>
+                                <p-tag [value]="tierLabel[o.tier] ?? o.tier" [severity]="o.tier === 'standard' ? 'success' : 'warn'" />
+                            </div>
+                        </ng-template>
+                    </p-select>
+                    <div class="text-xs text-surface-500 mt-1">{{ optionHint(extractorOption()) }}</div>
+                </div>
+                <div>
+                    <label class="block text-xs text-surface-500 mb-1" for="reviewer">Reviews the results (another model family)</label>
+                    <p-select inputId="reviewer" [options]="reviewerOptions()" optionLabel="label" optionValue="model" [(ngModel)]="reviewer" (ngModelChange)="changed()" styleClass="w-full">
+                        <ng-template let-o #item>
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span>{{ o.label }}</span>
+                                <p-tag [value]="tierLabel[o.tier] ?? o.tier" [severity]="o.tier === 'standard' ? 'success' : 'secondary'" />
+                            </div>
+                        </ng-template>
+                    </p-select>
+                    <div class="text-xs text-surface-500 mt-1">{{ optionHint(reviewerOption()) }}</div>
+                </div>
+            </div>
         </div>
 
         <div class="mt-4 flex flex-col gap-3">

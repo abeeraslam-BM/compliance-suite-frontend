@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { TabsModule } from 'primeng/tabs';
 import { SelectModule } from 'primeng/select';
+import { TagModule } from 'primeng/tag';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { InputTextModule } from 'primeng/inputtext';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -14,7 +15,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { MessageService } from 'primeng/api';
 import { CrawlerApiService } from '@/features/regulatory-library/services/crawler-api.service';
 import { Regulation, RegulationVersion } from '@/features/regulatory-library/models/regulatory.model';
-import { AnalysisDocument, AnalysisKind, AnalysisRequest, UploadFields } from '../../models/analysis.model';
+import { AnalysisDocument, AnalysisKind, AnalysisRequest, ModelOption, ModelOptions, UploadFields } from '../../models/analysis.model';
 import { Uc15ApiService } from '../../services/uc15-api.service';
 import { uc15ErrorText } from '../../utils/uc15-errors';
 import { fmtDateTime } from '../../utils/analysis-display';
@@ -40,7 +41,7 @@ interface PreparedVersion {
 @Component({
     selector: 'app-new-analysis',
     standalone: true,
-    imports: [CommonModule, FormsModule, RouterModule, ButtonModule, TabsModule, SelectModule, SelectButtonModule, InputTextModule, CheckboxModule, AutoCompleteModule, MessageModule, TooltipModule],
+    imports: [CommonModule, FormsModule, RouterModule, ButtonModule, TabsModule, SelectModule, SelectButtonModule, InputTextModule, CheckboxModule, AutoCompleteModule, MessageModule, TooltipModule, TagModule],
     templateUrl: './new-analysis.component.html'
 })
 export class NewAnalysisComponent implements OnInit {
@@ -57,9 +58,14 @@ export class NewAnalysisComponent implements OnInit {
 
     source: Source = 'library';
 
-    // ── library ─────────────────────────────────────────────────────────
+    // ── library: a regulator first, then that regulator's regulations a page at a time ──
+    // (the library holds tens of thousands of records, and UC-2 has no title search; UC-2's
+    // regulator filter is given the display name, which matches how the records are stored)
+    readonly libraryRegulators = signal<{ label: string; value: string }[]>([]);
+    libraryRegulator: string | null = null;
     readonly regulations = signal<Regulation[]>([]);
-    readonly loadingRegulations = signal(true);
+    readonly regulationTotal = signal(0);
+    readonly loadingRegulations = signal(false);
     readonly libraryError = signal<string | null>(null);
     regulationId: number | null = null;
     readonly regulation = signal<Regulation | null>(null);
@@ -86,6 +92,19 @@ export class NewAnalysisComponent implements OnInit {
         { label: 'Requirements and activities', value: 'full' },
         { label: 'Requirements only', value: 'requirements' }
     ];
+
+    // ── models (B3): the approved shortlist from GET /v1/options; hidden when UC-15 offers none ──
+    readonly modelOptions = signal<ModelOptions | null>(null);
+    extractor: string | null = null;
+    reviewer: string | null = null;
+    readonly tierLabel: Partial<Record<string, string>> = { standard: 'Standard', assisted: 'Assisted', alternative: 'Alternative' };
+    /** Reviewers from another family than the chosen extractor (UC-15 refuses a same-family pair). */
+    readonly reviewerOptions = computed(() => {
+        this.tick();
+        const opts = this.modelOptions();
+        const family = opts?.extractors.find((o) => o.model === this.extractor)?.family;
+        return (opts?.reviewers ?? []).filter((o) => o.family !== family);
+    });
 
     readonly submitting = signal(false);
     readonly submitError = signal<string | null>(null);
@@ -142,27 +161,71 @@ export class NewAnalysisComponent implements OnInit {
     });
 
     ngOnInit(): void {
-        const wanted = Number(this.route.snapshot.queryParamMap.get('regulation'));
-        this.library.regulations().subscribe({
-            next: (res) => {
-                const all = Object.values(res.data ?? {}).flatMap((g) => g.regulations);
-                all.sort((a, b) => a.title.localeCompare(b.title));
-                this.regulations.set(all);
-                this.loadingRegulations.set(false);
-                if (wanted && all.some((r) => r.id === wanted)) {
-                    this.regulationId = wanted;
-                    this.pickRegulation(wanted);
-                }
+        this.uc15.modelOptions({ quiet: true }).subscribe({
+            next: (o) => {
+                if (!o.extractors.length || !o.reviewers.length) return;
+                this.modelOptions.set(o);
+                this.extractor = o.extractors.find((x) => x.default)?.model ?? o.extractors[0].model;
+                this.pickExtractor();
             },
-            error: (err) => {
-                this.loadingRegulations.set(false);
-                this.libraryError.set(err?.error?.detail ?? 'The regulatory library did not answer. Upload a file instead, or try again later.');
-            }
+            error: () => undefined // no picker: UC-15's configured models run
         });
+        this.library.regulators().subscribe({
+            next: (res) => {
+                const names = [...new Set(Object.values(res.regulators ?? {}).map((e) => e.display))];
+                this.libraryRegulators.set(names.sort((a, b) => a.localeCompare(b)).map((n) => ({ label: n, value: n })));
+                if (this.libraryRegulator && !names.includes(this.libraryRegulator)) this.addRegulatorOption(this.libraryRegulator);
+            },
+            error: (err) => this.libraryError.set(err?.error?.detail ?? 'The regulatory library did not answer. Upload a file instead, or try again later.')
+        });
+        // from a record's "Analyse" button: that one record, by id
+        const wanted = Number(this.route.snapshot.queryParamMap.get('regulation'));
+        if (wanted) {
+            this.loadingRegulations.set(true);
+            this.library.regulation(wanted).subscribe({
+                next: (r) => {
+                    const reg = { ...r, compliancecategory_id: r.category_info?.id ?? null } as Regulation;
+                    this.loadingRegulations.set(false);
+                    this.libraryRegulator = reg.regulator;
+                    this.addRegulatorOption(reg.regulator);
+                    this.regulations.set([reg]);
+                    this.regulationTotal.set(1);
+                    this.regulationId = reg.id;
+                    this.pickRegulation(reg.id);
+                },
+                error: (err) => {
+                    this.loadingRegulations.set(false);
+                    this.libraryError.set(err?.error?.detail ?? 'The regulation could not be read from the library.');
+                }
+            });
+        }
     }
 
     changed(): void {
         this.tick.update((n) => n + 1);
+    }
+
+    /** A new extractor keeps the reviewer when it is another family, else takes the default (or first) that is. */
+    pickExtractor(): void {
+        this.changed();
+        const allowed = this.reviewerOptions();
+        if (!allowed.some((o) => o.model === this.reviewer)) this.reviewer = (allowed.find((o) => o.default) ?? allowed[0])?.model ?? null;
+        this.changed();
+    }
+
+    optionHint(o: ModelOption | undefined): string {
+        if (!o) return '';
+        if (o.tier === 'assisted') return 'Finds about 85% of what the standard model finds, so the review matters more.';
+        if (o.label_flags === false) return 'Adds missed requirements and flags rows that are not requirements; does not flag labels.';
+        return o.default ? 'The default.' : '';
+    }
+
+    extractorOption(): ModelOption | undefined {
+        return this.modelOptions()?.extractors.find((o) => o.model === this.extractor);
+    }
+
+    reviewerOption(): ModelOption | undefined {
+        return this.modelOptions()?.reviewers.find((o) => o.model === this.reviewer);
     }
 
     setSource(value: unknown): void {
@@ -194,6 +257,48 @@ export class NewAnalysisComponent implements OnInit {
     }
 
     // ── library ─────────────────────────────────────────────────────────
+
+    static readonly PAGE = 50;
+
+    /** A regulator chosen: its first page of regulations, newest first (UC-2's order). */
+    pickLibraryRegulator(): void {
+        this.regulationId = null;
+        this.pickRegulation(null);
+        this.regulations.set([]);
+        this.regulationTotal.set(0);
+        if (this.libraryRegulator) this.loadRegulations(0);
+    }
+
+    /** The next page of the chosen regulator's regulations, added to the list. */
+    loadMoreRegulations(): void {
+        this.loadRegulations(this.regulations().length);
+    }
+
+    private loadRegulations(offset: number): void {
+        const regulator = this.libraryRegulator;
+        if (!regulator) return;
+        this.loadingRegulations.set(true);
+        this.libraryError.set(null);
+        this.library.regulations({ regulators: [regulator], limit: NewAnalysisComponent.PAGE, offset }).subscribe({
+            next: (res) => {
+                if (regulator !== this.libraryRegulator) return; // a later choice won
+                const page = Object.values(res.data ?? {}).flatMap((g) => g.regulations);
+                const seen = new Set(this.regulations().map((r) => r.id));
+                this.regulations.set([...(offset ? this.regulations() : []), ...page.filter((r) => !offset || !seen.has(r.id))]);
+                this.regulationTotal.set(res.pagination?.total ?? page.length);
+                this.loadingRegulations.set(false);
+            },
+            error: (err) => {
+                this.loadingRegulations.set(false);
+                this.libraryError.set(err?.error?.detail ?? 'The regulatory library did not answer. Upload a file instead, or try again later.');
+            }
+        });
+    }
+
+    private addRegulatorOption(name: string): void {
+        if (!name || this.libraryRegulators().some((o) => o.value === name)) return;
+        this.libraryRegulators.update((list) => [...list, { label: name, value: name }].sort((a, b) => a.label.localeCompare(b.label)));
+    }
 
     /**
      * GET /regulation/{id}/versions with their content: the version marked active (else the newest)
@@ -312,7 +417,7 @@ export class NewAnalysisComponent implements OnInit {
         });
     }
 
-    /** The options, without empty strings (UC-15's defaults apply) and without a model (UC-15 refuses one). */
+    /** The options, without empty strings (UC-15's defaults apply); models only as shortlist picks (B3), never a free name. */
     private fields(): UploadFields {
         const out: UploadFields = { layers: this.layers, reanalyse: this.reanalyse, selection: this.selection };
         if (this.title.trim()) out.document_title = this.title.trim().slice(0, 500);
@@ -321,6 +426,15 @@ export class NewAnalysisComponent implements OnInit {
         if (this.publicationDate.trim()) out.publication_date = this.publicationDate.trim().slice(0, 50);
         const types = this.requirementTypes.map((t) => t.trim()).filter(Boolean);
         if (types.length) out.requirement_types = types;
+        // a pick that isn't the default pair is sent; the defaults are left out, so UC-15's configured models run
+        const opts = this.modelOptions();
+        if (opts && this.extractor && this.reviewer) {
+            const isDefault = (list: ModelOption[], name: string) => list.find((o) => o.model === name)?.default === true;
+            if (!isDefault(opts.extractors, this.extractor) || !isDefault(opts.reviewers, this.reviewer)) {
+                out.extractor = this.extractor;
+                out.reviewer = this.reviewer;
+            }
+        }
         return out;
     }
 }
