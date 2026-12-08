@@ -66,8 +66,9 @@ failure shows UC-15's own message in the page instead of the global error toast.
 
 ## Backend points
 
-- **UC-2 regulator filter:** `GET /regulations?regulator=` matches the display name; for 18 of
-  UC-2's regulator keys (for example `CBB`, 34,859 records) the key matches nothing. This module
+- **UC-2 regulator filter:** `GET /regulations?regulator=` matches the display name; for 11 of
+  UC-2's regulator keys the key finds nothing while the display name finds their records (for example
+  `CBB`, 0 against 34,859). This module
   sends display names. The Compliance Rule List sends keys, so those regulators show no rows there.
 - **UC-2 regulators missing from `/trigger/regulators`** (for example Qatar Financial Centre
   Legislation) can't be chosen on the library tab; their records are analysed from Regulation detail.
