@@ -23,7 +23,8 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 import { Activity, Disposition, ExportFormat, ExportTable, FlagsResponse, FrequencyType, JobView, Page, Priority, RequirementDetail, RequirementRow, SectionsResponse } from '../../models/analysis.model';
 import { Uc15ApiService } from '../../services/uc15-api.service';
-import { uc15ErrorText } from '../../utils/uc15-errors';
+import { uc15BlobErrorText, uc15ErrorText } from '../../utils/uc15-errors';
+import { saveFile } from '../../utils/save-file';
 import { DISPOSITION_LABEL, dispositionLabel, dispositionSeverity, fmtCost, fmtDateTime, fmtElapsed, isLive, prioritySeverity, progressPercent, progressText, stateLabel, stateSeverity } from '../../utils/analysis-display';
 
 /** How often the job is read again while it's queued or running. */
@@ -400,18 +401,11 @@ export class AnalysisDetailComponent implements OnInit {
         this.api.export(this.jobId, format, table, { quiet: true }).subscribe({
             next: (file) => {
                 this.exporting.set(false);
-                const url = URL.createObjectURL(file.blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = file.fileName;
-                document.body.appendChild(a);
-                a.click();
-                a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                saveFile(file);
             },
             error: async (err) => {
                 this.exporting.set(false);
-                this.toast.add({ severity: 'error', summary: 'Export failed', detail: await blobErrorText(err) });
+                this.toast.add({ severity: 'error', summary: 'Export failed', detail: await uc15BlobErrorText(err) });
             }
         });
     }
@@ -465,18 +459,4 @@ export class AnalysisDetailComponent implements OnInit {
         }
         error.set(uc15ErrorText(err));
     }
-}
-
-/** UC-15's message from a failed export: the error body arrives as a Blob because the call asks for a file. */
-async function blobErrorText(err: unknown): Promise<string> {
-    if (err instanceof HttpErrorResponse && err.error instanceof Blob) {
-        try {
-            const body = JSON.parse(await err.error.text());
-            const copy = new HttpErrorResponse({ error: body, status: err.status, statusText: err.statusText, url: err.url ?? undefined });
-            return uc15ErrorText(copy);
-        } catch {
-            /* not JSON: fall back below */
-        }
-    }
-    return uc15ErrorText(err);
 }

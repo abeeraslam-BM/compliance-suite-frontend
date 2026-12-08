@@ -61,6 +61,17 @@ export function fmtDateTime(value: string | null | undefined): string {
     return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
+/** "24 Nov 2026" for a date without a time, or an em-dash. */
+export function fmtDate(value: string | null | undefined): string {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return String(value);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/** The AI notice UC-15 puts on every result and export (api/export.py NOTICE); the register has no disclosure of its own. */
+export const AI_NOTICE = 'Produced by AI models. A person should review it before relying on it.';
+
 /** The time between two instants (or until now): "4m", "2h 5m". */
 export function fmtElapsed(from: string | null | undefined, to?: string | null): string {
     if (!from) return '—';

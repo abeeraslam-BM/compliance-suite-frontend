@@ -1,12 +1,9 @@
 import { Routes } from '@angular/router';
 import { PERMISSIONS } from '@/core/models/app-user.model';
 
-const placeholder = () => import('@/shared/components/placeholder-page/placeholder-page.component').then((m) => m.PlaceholderPageComponent);
-
 /**
  * UC-15 compliance analysis, against the UC-15 service on `/uc15api` (services/uc15-api.service.ts).
- * Each entry keeps the breadcrumb and permission the real page will have; a placeholder stands in
- * until the page is built. `:jobId` comes last so the named paths match first.
+ * Each entry carries its breadcrumb and permission. `:jobId` comes last so the named paths match first.
  */
 export const routes: Routes = [
     { path: '', redirectTo: 'queue', pathMatch: 'full' },
@@ -22,13 +19,13 @@ export const routes: Routes = [
     },
     {
         path: 'requirements',
-        data: { breadcrumb: 'Requirement Register', permission: PERMISSIONS.uc15AnalysisView, placeholder: 'Requirements extracted from every analysed regulation, with filters and export.' },
-        loadComponent: placeholder
+        data: { breadcrumb: 'Requirement Register', permission: PERMISSIONS.uc15AnalysisView },
+        loadComponent: () => import('./pages/requirement-register/requirement-register.component').then((m) => m.RequirementRegisterComponent)
     },
     {
         path: 'activities',
-        data: { breadcrumb: 'Activity Register', permission: PERMISSIONS.uc15AnalysisView, placeholder: 'Activities derived from the requirements, with filters and export.' },
-        loadComponent: placeholder
+        data: { breadcrumb: 'Activity Register', permission: PERMISSIONS.uc15AnalysisView },
+        loadComponent: () => import('./pages/activity-register/activity-register.component').then((m) => m.ActivityRegisterComponent)
     },
     {
         path: ':jobId',

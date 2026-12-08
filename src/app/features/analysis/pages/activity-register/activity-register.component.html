@@ -1,0 +1,118 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">Activity Register</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">Every current activity the bank must carry out, drawn from the requirements of the analysed regulations.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <ng-container *ngIf="canExport && values() && !isEmpty()">
+                <p-button label="Export" icon="pi pi-download" [loading]="exporting()" (onClick)="exportMenu.toggle($event)" />
+                <p-menu #exportMenu [model]="exportItems" [popup]="true" appendTo="body" />
+            </ng-container>
+            <p-button label="Requirement Register" icon="pi pi-check-square" severity="secondary" [outlined]="true" routerLink="/analysis/requirements" [queryParams]="regulationId != null ? { regulation_id: regulationId } : {}" />
+            <p-button icon="pi pi-refresh" severity="secondary" [text]="true" [rounded]="true" (onClick)="loadValues()" [loading]="valuesLoading()" pTooltip="Reload" ariaLabel="Reload" />
+        </div>
+    </div>
+
+    <div *ngIf="valuesLoading() && !values()" class="py-10 text-center text-surface-400"><i class="pi pi-spin pi-spinner mr-2"></i>Reading the register</div>
+    <div *ngIf="valuesError()" class="p-4 mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm flex items-center justify-between gap-3">
+        <span><i class="pi pi-exclamation-triangle mr-2"></i>The register can't be read: {{ valuesError() }}</span>
+        <p-button label="Try again" size="small" severity="secondary" [outlined]="true" (onClick)="loadValues()" />
+    </div>
+
+    <!-- nothing analysed yet -->
+    <div *ngIf="isEmpty()" class="py-10 text-center rounded-lg border border-dashed border-surface-200 dark:border-surface-700">
+        <i class="pi pi-inbox text-3xl text-surface-400"></i>
+        <div class="font-medium mt-2">Nothing in the register yet</div>
+        <div class="text-sm text-surface-500 mt-1 mb-4">Activities appear here once a full analysis of a regulation finishes.</div>
+        <p-button *ngIf="canAdd" label="New Analysis" icon="pi pi-plus" routerLink="/analysis/new" />
+    </div>
+
+    <ng-container *ngIf="values() && !isEmpty()">
+        <p-message severity="info" styleClass="mb-4 w-full">
+            <span class="text-sm">{{ notice }}</span>
+        </p-message>
+
+        <!-- filters -->
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+            <p-iconfield styleClass="w-full md:w-72">
+                <p-inputicon styleClass="pi pi-search" />
+                <input pInputText type="text" class="w-full" [(ngModel)]="query" (ngModelChange)="queryChanged()" placeholder="Search title or description" maxlength="200" aria-label="Search activities" />
+            </p-iconfield>
+            <p-select [options]="regulationOptions()" optionLabel="label" optionValue="value" [(ngModel)]="regulationId" (onChange)="filtersChanged()" [filter]="true" filterBy="label" styleClass="w-64" ariaLabel="Regulation">
+                <ng-template let-o pTemplate="item">
+                    <div class="flex flex-col">
+                        <span>{{ o.label }}</span>
+                        <span *ngIf="o.regulator" class="text-xs text-surface-500">{{ o.regulator }}</span>
+                    </div>
+                </ng-template>
+            </p-select>
+            <p-select *ngIf="regulatorOptions().length > 2" [options]="regulatorOptions()" optionLabel="label" optionValue="value" [(ngModel)]="regulator" (onChange)="filtersChanged()" styleClass="w-44" ariaLabel="Regulator" />
+            <p-select [options]="priorityOptions()" optionLabel="label" optionValue="value" [(ngModel)]="priority" (onChange)="filtersChanged()" styleClass="w-44" ariaLabel="Priority" />
+            <p-select [options]="frequencyOptions()" optionLabel="label" optionValue="value" [(ngModel)]="frequencyType" (onChange)="filtersChanged()" styleClass="w-48" ariaLabel="Frequency" />
+            <p-select [options]="departmentOptions()" optionLabel="label" optionValue="value" [(ngModel)]="department" (onChange)="filtersChanged()" [filter]="true" filterBy="label" styleClass="w-56" ariaLabel="Department" />
+            <p-select *ngIf="hasUploads()" [options]="sourceOptions" optionLabel="label" optionValue="value" [(ngModel)]="source" (onChange)="filtersChanged()" styleClass="w-40" ariaLabel="Source" />
+            <p-button *ngIf="filtered" label="Clear" icon="pi pi-filter-slash" severity="secondary" [text]="true" (onClick)="clearFilters()" />
+        </div>
+
+        <div *ngIf="error()" class="p-3 mb-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm"><i class="pi pi-exclamation-triangle mr-2"></i>{{ error() }}</div>
+        <p-table
+            [value]="page()?.items ?? []"
+            [lazy]="true"
+            (onLazyLoad)="onPage($event)"
+            [loading]="loading()"
+            [rowHover]="true"
+            [paginator]="(page()?.total ?? 0) > pageSize"
+            [rows]="pageSize"
+            [first]="first"
+            [totalRecords]="page()?.total ?? 0"
+            dataKey="activity_id"
+            styleClass="p-datatable-sm"
+        >
+            <ng-template pTemplate="header">
+                <tr>
+                    <th style="width: 15rem">Regulation</th>
+                    <th>Activity</th>
+                    <th style="width: 15rem">Requirement</th>
+                    <th style="width: 11rem">Department</th>
+                    <th style="width: 11rem">Frequency</th>
+                    <th style="width: 7rem">Priority</th>
+                </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-a>
+                <tr class="cursor-pointer" (click)="open(a)">
+                    <td>
+                        <div class="text-sm font-medium line-clamp-2">{{ a.regulation_title || 'Untitled regulation' }}</div>
+                        <div class="text-xs text-surface-500">{{ a.regulator || '—' }}<p-tag *ngIf="a.regulation_source === 'upload'" value="Uploaded" severity="secondary" styleClass="ml-1 text-[10px]" /></div>
+                    </td>
+                    <td>
+                        <div class="font-medium">
+                            {{ a.title || '—' }}
+                            <i *ngIf="a.needs_review" class="pi pi-flag-fill text-orange-500 ml-1" pTooltip="Needs a person's check"></i>
+                        </div>
+                        <div class="text-xs text-surface-500 line-clamp-2">{{ a.description }}</div>
+                    </td>
+                    <td class="text-sm">
+                        <div class="flex items-start gap-2">
+                            <p-tag [value]="a.disposition" [severity]="dispositionSeverity(a.disposition)" [pTooltip]="dispositionLabel(a.disposition)" />
+                            <span class="line-clamp-2">{{ a.requirement_title }}</span>
+                        </div>
+                    </td>
+                    <td class="text-sm">{{ a.suggested_department || '—' }}</td>
+                    <td class="text-sm">
+                        {{ a.frequency || '—' }}<span *ngIf="a.frequency_type" class="block text-xs text-surface-500">{{ a.frequency_type }}</span>
+                    </td>
+                    <td><p-tag *ngIf="a.priority" [value]="a.priority" [severity]="prioritySeverity(a.priority)" /></td>
+                </tr>
+            </ng-template>
+            <ng-template pTemplate="emptymessage">
+                <tr>
+                    <td colspan="6" class="text-center text-surface-500 py-6">{{ filtered ? 'No activity matches these filters.' : 'No activities in the register: the analysed requirements need no action by the bank.' }}</td>
+                </tr>
+            </ng-template>
+        </p-table>
+        <div *ngIf="page() as p" class="text-xs text-surface-500 mt-2">{{ p.total }} activit{{ p.total === 1 ? 'y' : 'ies' }}{{ filtered ? ' match, of ' + totalActivities() : '' }}. Click a row for its requirement in full.</div>
+    </ng-container>
+</div>
+
+<app-register-requirement-panel [requirementId]="panelId()" [(visible)]="panelOpen" />

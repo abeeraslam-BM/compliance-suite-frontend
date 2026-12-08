@@ -269,6 +269,131 @@ export interface ActivityFilters {
     department?: string | null;
 }
 
+// ── the register (UC-15's own database: current rows across every regulation) ─
+
+/** Library regulations come from UC-2's library; uploads were analysed from files. */
+export type RegisterSource = 'library' | 'upload';
+
+/** The regulation columns every register row carries. */
+export interface RegisterRegulation {
+    regulation_id: number;
+    regulation_title: string | null;
+    regulator: string | null;
+    regulation_reference: string | null;
+    regulation_source: RegisterSource;
+}
+
+/** A current requirement's activity headline in the register list. */
+export interface RegisterActivitySummary {
+    activity_id: number;
+    title: string | null;
+    priority: Priority | string | null;
+}
+
+/** One row of GET /v1/register/requirements. `job_id` is the caller's own latest analysis of the regulation, or null. */
+export interface RegisterRequirementRow extends RegisterRegulation {
+    requirement_id: number;
+    title: string;
+    description: string | null;
+    source_reference: string | null;
+    type: string | null;
+    nature: string | null;
+    disposition: Disposition;
+    disposition_reason: string | null;
+    actor: string | null;
+    condition: string | null;
+    review_reasons: string[];
+    needs_review: boolean;
+    found_by: string | null;
+    introduced_in_version_id: number;
+    publication_date: string | null;
+    activity: RegisterActivitySummary | null;
+    activity_count: number;
+    job_id: string | null;
+}
+
+/** An activity as the register keeps it (only needed activities are saved). `evidence_expected` is one text, joined by "; ". */
+export interface RegisterActivity {
+    activity_id: number;
+    title: string | null;
+    description: string | null;
+    frequency: string | null;
+    frequency_type: FrequencyType | null;
+    priority: Priority | string | null;
+    evidence_expected: string | null;
+    suggested_activity_type: string | null;
+    suggested_department: string | null;
+    review_reasons: string[];
+    needs_review: boolean;
+}
+
+/** GET /v1/register/requirements/{requirement_id}: any span, latest first; `current` false once superseded. */
+export interface RegisterRequirement extends Omit<RegisterRequirementRow, 'activity' | 'activity_count'> {
+    source_refs: SourceRef[];
+    cross_references: string[];
+    created_on: string | null;
+    updated_on: string | null;
+    current: boolean;
+    superseded_in_version_id: number | null;
+    activities: RegisterActivity[];
+}
+
+/** One row of GET /v1/register/activities. */
+export interface RegisterActivityRow extends RegisterActivity, RegisterRegulation {
+    requirement_id: number;
+    requirement_title: string;
+    disposition: Disposition;
+    job_id: string | null;
+}
+
+/** A regulation in the register, with its current counts. */
+export interface RegisterRegulationCount {
+    regulation_id: number;
+    title: string | null;
+    regulator: string | null;
+    reference: string | null;
+    source: RegisterSource;
+    requirements: number;
+    activities: number;
+}
+
+/** GET /v1/register/filters: the values present in the current register. */
+export interface RegisterFilterValues {
+    regulations: RegisterRegulationCount[];
+    regulators: string[];
+    types: string[];
+    dispositions: Disposition[];
+    natures: string[];
+    priorities: string[];
+    frequency_types: FrequencyType[];
+    departments: string[];
+}
+
+export interface RegisterRequirementFilters {
+    page?: number;
+    size?: number;
+    regulation_id?: number | null;
+    regulator?: string | null;
+    source?: RegisterSource | null;
+    type?: string | null;
+    disposition?: Disposition | null;
+    nature?: string | null;
+    review?: boolean | null;
+    q?: string | null;
+}
+
+export interface RegisterActivityFilters {
+    page?: number;
+    size?: number;
+    regulation_id?: number | null;
+    regulator?: string | null;
+    source?: RegisterSource | null;
+    priority?: string | null;
+    frequency_type?: FrequencyType | null;
+    department?: string | null;
+    q?: string | null;
+}
+
 // ── results: flags and sections ─────────────────────────────────────────────
 
 /** A step that failed for one section (or one requirement). */

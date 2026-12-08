@@ -17,6 +17,12 @@ import {
     Job,
     JobView,
     Page,
+    RegisterActivityFilters,
+    RegisterActivityRow,
+    RegisterFilterValues,
+    RegisterRequirement,
+    RegisterRequirementFilters,
+    RegisterRequirementRow,
     RequirementDetail,
     RequirementFilters,
     RequirementRow,
@@ -126,6 +132,37 @@ export class Uc15ApiService {
         return this.http
             .get(`${this.job(jobId)}/export`, { params, observe: 'response', responseType: 'blob', context: this.context(opts) })
             .pipe(map((res: HttpResponse<Blob>) => ({ blob: res.body ?? new Blob(), fileName: fileNameOf(res.headers.get('Content-Disposition'), `${jobId}.${format}`) })));
+    }
+
+    // ── the register ────────────────────────────────────────────────────
+
+    /** GET /v1/register/requirements: current requirements across every regulation, a page at a time. */
+    registerRequirements(filters: RegisterRequirementFilters = {}, opts: PollOptions = {}): Observable<Page<RegisterRequirementRow>> {
+        return this.http.get<Page<RegisterRequirementRow>>(`${this.baseUrl}/v1/register/requirements`, { params: this.params(filters), context: this.context(opts) });
+    }
+
+    /** GET /v1/register/requirements/{requirement_id}: one requirement in full, with its current activities. */
+    registerRequirement(requirementId: number, opts: PollOptions = {}): Observable<RegisterRequirement> {
+        return this.http.get<RegisterRequirement>(`${this.baseUrl}/v1/register/requirements/${encodeURIComponent(requirementId)}`, { context: this.context(opts) });
+    }
+
+    /** GET /v1/register/activities: current activities across every regulation, a page at a time. */
+    registerActivities(filters: RegisterActivityFilters = {}, opts: PollOptions = {}): Observable<Page<RegisterActivityRow>> {
+        return this.http.get<Page<RegisterActivityRow>>(`${this.baseUrl}/v1/register/activities`, { params: this.params(filters), context: this.context(opts) });
+    }
+
+    /** GET /v1/register/filters: the regulations (with counts) and values the register's filters offer. */
+    registerFilters(opts: PollOptions = {}): Observable<RegisterFilterValues> {
+        return this.http.get<RegisterFilterValues>(`${this.baseUrl}/v1/register/filters`, { context: this.context(opts) });
+    }
+
+    /** GET /v1/register/export: one register table as Excel, CSV or JSON under that table's filters, with the AI notice. */
+    registerExport(table: ExportTable, format: ExportFormat, filters: RegisterRequirementFilters | RegisterActivityFilters = {}, opts: PollOptions = {}): Observable<ExportFile> {
+        const { page, size, ...rest } = filters;
+        const params = this.params({ ...rest, table, format });
+        return this.http
+            .get(`${this.baseUrl}/v1/register/export`, { params, observe: 'response', responseType: 'blob', context: this.context(opts) })
+            .pipe(map((res: HttpResponse<Blob>) => ({ blob: res.body ?? new Blob(), fileName: fileNameOf(res.headers.get('Content-Disposition'), `register.${format}`) })));
     }
 
     // ── service ─────────────────────────────────────────────────────────
