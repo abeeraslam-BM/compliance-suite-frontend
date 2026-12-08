@@ -28,8 +28,7 @@ const POLL_MS = 5000;
  * Analysis Queue: the person's analyses, one row per regulation with its latest analysis and the
  * earlier ones under it (GET /v1/analyses). Polls quietly while anything is queued or running and
  * says when an analysis ends (GET /v1/analyses/activity). Cancel while live; archive and restore
- * once ended. The needs-review count comes from each finished analysis's summary until the list
- * carries it (B2).
+ * once ended. The needs-review count comes from each list row's summary (B2), so the list is the only read.
  */
 @Component({
     selector: 'app-analysis-queue',
@@ -49,8 +48,6 @@ export class AnalysisQueueComponent implements OnInit {
     readonly loading = signal(true);
     readonly error = signal<string | null>(null);
     readonly busy = signal<string | null>(null);
-    /** needs_review from each finished analysis's summary, by job ID (a finished result doesn't change). */
-    readonly reviewCounts = signal<Record<string, number>>({});
 
     archived = false;
     search = '';
@@ -78,13 +75,12 @@ export class AnalysisQueueComponent implements OnInit {
 
     readonly counts = computed(() => {
         const latest = this.rows();
-        const reviews = this.reviewCounts();
         return {
             live: this.allJobs().filter((j) => isLive(j.state)).length,
             done: latest.filter((j) => j.state === 'done').length,
             withErrors: latest.filter((j) => j.state === 'done' && j.status === 'completed_with_errors').length,
             ended: latest.filter((j) => !isLive(j.state) && j.state !== 'done').length,
-            needsReview: latest.reduce((sum, j) => sum + (reviews[j.job_id] ?? 0), 0)
+            needsReview: latest.reduce((sum, j) => sum + (j.summary?.needs_review ?? 0), 0)
         };
     });
 
@@ -114,7 +110,6 @@ export class AnalysisQueueComponent implements OnInit {
                 this.rows.set(res.analyses);
                 this.loading.set(false);
                 this.error.set(null);
-                this.loadReviewCounts(res.analyses);
                 this.announceEnded();
             },
             error: (err) => {
@@ -171,8 +166,7 @@ export class AnalysisQueueComponent implements OnInit {
     }
 
     reviewCount(job: AnalysisRow): number | null {
-        const n = this.reviewCounts()[job.job_id];
-        return n == null ? null : n;
+        return job.summary?.needs_review ?? null;
     }
 
     private run(job: AnalysisRow, action: 'cancel' | 'archive' | 'restore'): void {
@@ -190,20 +184,6 @@ export class AnalysisQueueComponent implements OnInit {
                 this.toast.add({ severity: 'error', summary: 'The analysis service refused', detail: uc15ErrorText(err) });
             }
         });
-    }
-
-    /** One quiet job-view read per finished analysis not seen yet; its summary carries needs_review. */
-    private loadReviewCounts(rows: AnalysisListRow[]): void {
-        const known = this.reviewCounts();
-        for (const r of rows) {
-            if (r.state !== 'done' || r.result !== 'available' || r.job_id in known) continue;
-            this.api.analysis(r.job_id, { quiet: true }).subscribe({
-                next: (v) => {
-                    if (v.summary) this.reviewCounts.update((m) => ({ ...m, [r.job_id]: v.summary!.needs_review }));
-                },
-                error: () => undefined
-            });
-        }
     }
 
     /** Toasts analyses that ended since the page opened (GET /v1/analyses/activity). */

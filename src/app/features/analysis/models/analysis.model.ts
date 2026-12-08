@@ -60,6 +60,8 @@ export interface AnalysisRow extends Job {
     /** Only for done jobs: deleted once past the retention period. */
     result: 'available' | 'deleted' | null;
     archived: ArchiveMark | null;
+    /** The finished result's counts while it is kept (UC-15 saves them with the result, B2); else null. */
+    summary: ResultSummary | null;
 }
 
 /** A regulation's latest analysis, with its earlier ones (newest first) under `versions`. */

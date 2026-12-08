@@ -4,8 +4,6 @@ import { RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
-import { forkJoin, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
 import { PERMISSIONS } from '@/core/models/app-user.model';
 import { AuthService } from '@/core/services/auth.service';
 import { AnalysisListRow, AnalysisRow } from '@/features/analysis/models/analysis.model';
@@ -28,9 +26,6 @@ interface PipelineStep {
     text: string;
     link: string;
 }
-
-/** The most analyses whose counts the "Requirements to review" tile reads (one call each). */
-const REVIEW_TILE_MAX = 50;
 
 /** A regulation's newest finished analysis whose result is still kept, if any (`versions` is newest first). */
 function latestFinished(row: AnalysisListRow): AnalysisRow | null {
@@ -116,46 +111,24 @@ export class OverviewComponent implements OnInit {
 
     /**
      * Requirements to review: the sum of `needs_review` over the newest finished analysis of each
-     * regulation the person analysed (GET /v1/analyses, then each one's job view). A job view that
-     * fails is left out rather than failing the tile. Counts in the list rows (plan B2) will replace
-     * the per-analysis calls.
+     * regulation the person analysed, from the counts each row of GET /v1/analyses carries (B2): one call.
      */
     private loadReview(): void {
         if (!this.canSeeAnalysis) return;
         this.loadingReview.set(true);
         this.reviewError.set(null);
-        this.uc15
-            .analyses(false, { quiet: true })
-            .pipe(
-                map((r) =>
-                    r.analyses
-                        .map(latestFinished)
-                        .filter((a): a is AnalysisRow => a !== null)
-                        .slice(0, REVIEW_TILE_MAX)
-                ),
-                switchMap((finished) => {
-                    this.reviewAnalyses.set(finished.length);
-                    if (!finished.length) return of([] as number[]);
-                    return forkJoin(
-                        finished.map((a) =>
-                            this.uc15.analysis(a.job_id, { quiet: true }).pipe(
-                                map((v) => v.summary?.needs_review ?? 0),
-                                catchError(() => of(0))
-                            )
-                        )
-                    );
-                })
-            )
-            .subscribe({
-                next: (counts) => {
-                    this.reviewTotal.set(counts.reduce((s, n) => s + n, 0));
-                    this.loadingReview.set(false);
-                },
-                error: (err) => {
-                    this.reviewError.set(uc15ErrorText(err));
-                    this.loadingReview.set(false);
-                }
-            });
+        this.uc15.analyses(false, { quiet: true }).subscribe({
+            next: (r) => {
+                const finished = r.analyses.map(latestFinished).filter((a): a is AnalysisRow => a !== null);
+                this.reviewAnalyses.set(finished.length);
+                this.reviewTotal.set(finished.reduce((sum, a) => sum + (a.summary?.needs_review ?? 0), 0));
+                this.loadingReview.set(false);
+            },
+            error: (err) => {
+                this.reviewError.set(uc15ErrorText(err));
+                this.loadingReview.set(false);
+            }
+        });
     }
 
     reviewCaption(): string {
