@@ -58,7 +58,7 @@ Developer Implementation Guide does not allow a front end to call platform servi
 service with its own database, reached through the suite gateway as `/uc15api`, not the crawler API's
 analysis endpoints. Built: Analysis Queue, New Analysis (library or upload), analysis detail with
 export, Requirement and Activity Registers across regulations (the cross-regulation list endpoint
-asked for below now exists in UC-15), and links from the Overview, Library Details and Service Health.
+asked for below now exists in UC-15), and links from the Overview, Regulation detail, Library Details and Service Health.
 Model choice: offered from UC-15's approved shortlist only, never a free model name, as the lead
 asked on 2026-11-26. Gap analysis and control or KPI mappings were not part of this phase.
 

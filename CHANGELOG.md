@@ -14,7 +14,7 @@
 - Requirement Register and Activity Register across regulations: server-side paging and filters,
   side panel, export under the filters.
 - Elsewhere: a "Requirements to review" tile on the Overview, an Analyse button and a Requirements
-  tab on Library Details, a UC-15 card on Service Health; UC-15 permission codes and menu rows.
+  tab on Regulation detail, the Requirements tab on Library Details, a UC-15 card on Service Health; UC-15 permission codes and menu rows.
 
 ## 0.5.1 (2026-12-03)
 

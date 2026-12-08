@@ -20,7 +20,7 @@ the older plan lists there are not used.
 Outside the module:
 
 - **Overview:** the "Requirements to review" tile, summed from the analyses list (one call).
-- **Library Details** (`/regulatory/library/:id`): an **Analyse** button (opens New Analysis on that record) and a **Requirements** tab (the record's analyses and its register rows). Both need Abeer's agreement; see "Waiting on" below.
+- **Regulation detail** (`/regulatory/library/:id`): an **Analyse** button (opens New Analysis on that record) and a **Requirements** tab (the record's analyses and its register rows). **Library Details** (`/regulatory/library/browse/:categoryId`): the same Requirements tab on the record opened in place. Both need Abeer's agreement; see "Waiting on" below.
 - **Service Health:** a UC-15 card (`GET /v1/health`, and `GET /v1/about` for administrators).
 
 ## Code
@@ -31,8 +31,8 @@ features/analysis/
   models/analysis.model.ts        shaped as UC-15 returns them
   services/uc15-api.service.ts    one method per /uc15api route
   pages/queue, new-analysis, detail, requirement-register, activity-register
-  components/analyse-button       the Library Details button
-  components/regulation-analyses  the Library Details Requirements tab
+  components/analyse-button       the Analyse button on Regulation detail
+  components/regulation-analyses  the Requirements tab on Regulation detail and Library Details
   components/register-requirement-panel   the register's side panel
   utils/uc15-errors.ts            UC-15's and the gateway's error bodies as one line of text
   utils/start-limits.ts           the size limits checked before sending (below)
@@ -70,7 +70,7 @@ failure shows UC-15's own message in the page instead of the global error toast.
   UC-2's regulator keys (for example `CBB`, 34,859 records) the key matches nothing. This module
   sends display names. The Compliance Rule List sends keys, so those regulators show no rows there.
 - **UC-2 regulators missing from `/trigger/regulators`** (for example Qatar Financial Centre
-  Legislation) can't be chosen on the library tab; their records are analysed from Library Details.
+  Legislation) can't be chosen on the library tab; their records are analysed from Regulation detail.
 - **Records with no stored text** (PDF publications) can't be analysed from the library; the page
   says so and points to the upload tab.
 - **UC-15 roles:** the gateway admits anyone with `UC15.ANALYSIS:VIEW`, but UC-15 itself admits only
@@ -78,7 +78,7 @@ failure shows UC-15's own message in the page instead of the global error toast.
 
 ## Waiting on
 
-- Abeer: the Analyse button and Requirements tab on Library Details; a reviewer for the pull request.
+- Abeer: the Analyse button and the Requirements tab on her library pages; a reviewer for the pull request.
 - Hamdia: whether people are offered the model choice.
 - Suite roles (Juzer): corrections, the review queue and pause/resume for people in the suite.
 
@@ -91,9 +91,9 @@ gateway and identity: no UC-15 console errors; `ng build` clean apart from the b
 1. Identity on 8090, crawler API on 8000, UC-15 on 8015, gateway on 8080, `npm start`; sign in with
    an `officer` account.
 2. Overview: the "Requirements to review" tile shows a number.
-3. Library Details of a record with text: **Analyse** opens New Analysis on it. Start; the Queue lists
+3. Regulation detail of a record with text: **Analyse** opens New Analysis on it. Start; the Queue lists
    it and it finishes (a short article costs well under a cent).
-4. Open it: the summary, the four tabs and Export work. The Requirements tab on Library Details now
+4. Open it: the summary, the four tabs and Export work. The Requirements tab on Regulation detail now
    lists it.
 5. New Analysis, From the library: choose a regulator; "Showing 50 of …" and "Load 50 more" work.
 6. Requirement Register and Activity Register: the new rows, the side panel, Export.
