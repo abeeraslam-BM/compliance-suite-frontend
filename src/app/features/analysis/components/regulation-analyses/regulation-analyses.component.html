@@ -1,0 +1,134 @@
+<div *ngIf="!canView" class="text-sm text-surface-500 py-6 text-center">Requirements come from Compliance Analysis (UC-15). This screen stores and shows the regulation; it does not analyse it.</div>
+
+<ng-container *ngIf="canView">
+    <!-- the register: the regulation's current requirements -->
+    <div *ngIf="pageLoading() && !page()" class="text-surface-400 text-sm py-6 text-center"><i class="pi pi-spin pi-spinner mr-2"></i>Reading the register</div>
+
+    <div *ngIf="registerError()" class="p-3 mb-4 rounded-lg border border-orange-200 bg-orange-50 text-orange-800 text-sm flex items-center justify-between gap-3">
+        <span><i class="pi pi-info-circle mr-2"></i>The register can't be read: {{ registerError() }}</span>
+        <p-button label="Try again" size="small" severity="secondary" [outlined]="true" (onClick)="load()" />
+    </div>
+
+    <ng-container *ngIf="page() as p">
+        <ng-container *ngIf="p.total > 0">
+            <div class="flex flex-wrap items-end justify-between gap-3 mb-3">
+                <dl class="grid grid-cols-3 gap-3 text-sm m-0 flex-1 min-w-[18rem]">
+                    <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800">
+                        <dt class="text-xs text-surface-500">Current requirements</dt>
+                        <dd class="m-0 text-xl font-semibold">{{ p.total }}</dd>
+                    </div>
+                    <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800">
+                        <dt class="text-xs text-surface-500">To review</dt>
+                        <dd class="m-0 text-xl font-semibold" [class.text-orange-500]="(counts()?.review ?? 0) > 0">{{ counts()?.review ?? '—' }}</dd>
+                    </div>
+                    <div class="p-3 rounded-lg bg-surface-50 dark:bg-surface-800">
+                        <dt class="text-xs text-surface-500">Activities</dt>
+                        <dd class="m-0 text-xl font-semibold">{{ counts()?.activities ?? '—' }}</dd>
+                    </div>
+                </dl>
+                <a [routerLink]="['/analysis/requirements']" [queryParams]="{ regulation_id: regulationId() }">
+                    <p-button label="View in register" icon="pi pi-arrow-right" iconPos="right" size="small" [outlined]="true" />
+                </a>
+            </div>
+
+            <p-table
+                [value]="p.items"
+                [lazy]="true"
+                (onLazyLoad)="onPage($event)"
+                [loading]="pageLoading()"
+                [rowHover]="true"
+                [paginator]="p.total > pageSize"
+                [rows]="pageSize"
+                [first]="first"
+                [totalRecords]="p.total"
+                dataKey="requirement_id"
+                styleClass="p-datatable-sm"
+            >
+                <ng-template pTemplate="header">
+                    <tr>
+                        <th style="width: 8rem">Disposition</th>
+                        <th>Requirement</th>
+                        <th style="width: 9rem">Source</th>
+                        <th style="width: 12rem">Activity</th>
+                        <th style="width: 2.5rem"></th>
+                    </tr>
+                </ng-template>
+                <ng-template pTemplate="body" let-r>
+                    <tr class="cursor-pointer" (click)="open(r)">
+                        <td><p-tag [value]="r.disposition" [severity]="dispositionSeverity(r.disposition)" [pTooltip]="dispositionLabel(r.disposition)" /></td>
+                        <td>
+                            <div class="font-medium">{{ r.title }}</div>
+                            <div class="text-xs text-surface-500 line-clamp-1">{{ r.description }}</div>
+                        </td>
+                        <td class="text-sm">{{ r.source_reference || '—' }}</td>
+                        <td class="text-sm">
+                            <span *ngIf="r.activity as a; else noAct" class="flex items-center gap-2">
+                                <p-tag *ngIf="a.priority" [value]="a.priority" [severity]="prioritySeverity(a.priority)" />
+                                <span class="truncate">{{ a.title }}</span>
+                            </span>
+                            <ng-template #noAct><span class="text-surface-400">No activity</span></ng-template>
+                        </td>
+                        <td><i *ngIf="r.needs_review" class="pi pi-flag-fill text-orange-500" pTooltip="Needs a person's check"></i></td>
+                    </tr>
+                </ng-template>
+            </p-table>
+            <p class="text-xs text-surface-400 mt-2 mb-4">The regulation's current requirements, as UC-15 keeps them for everyone. Produced by AI models; a person should review them before relying on them.</p>
+        </ng-container>
+
+        <div *ngIf="p.total === 0 && row()" class="text-sm text-surface-500 mb-4">No requirements in the register for this regulation yet.</div>
+    </ng-container>
+
+    <!-- the person's own analyses -->
+    <div *ngIf="loading()" class="text-surface-400 text-sm py-6 text-center"><i class="pi pi-spin pi-spinner mr-2"></i>Loading analyses</div>
+
+    <div *ngIf="error()" class="p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm flex items-center justify-between gap-3">
+        <span><i class="pi pi-exclamation-triangle mr-2"></i>{{ error() }}</span>
+        <p-button label="Try again" size="small" severity="secondary" [outlined]="true" (onClick)="load()" />
+    </div>
+
+    <div *ngIf="!loading() && !error() && !row()" class="py-8 text-center rounded-lg border border-dashed border-surface-200 dark:border-surface-700">
+        <div class="text-sm text-surface-500 mb-3">{{ page()?.total ? 'You have not analysed this regulation yourself.' : 'No requirements in the register for this regulation yet, and you have not analysed it.' }}</div>
+        <a *ngIf="canAdd" [routerLink]="['/analysis/new']" [queryParams]="{ regulation: regulationId() }">
+            <p-button label="Analyse" icon="pi pi-sparkles" size="small" />
+        </a>
+        <div *ngIf="!canAdd" class="text-xs text-surface-400">Starting an analysis needs the Compliance Analysis add permission.</div>
+    </div>
+
+    <ng-container *ngIf="!loading() && row() as r">
+        <div class="rounded-lg border border-surface-200 dark:border-surface-700 p-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="text-xs uppercase tracking-wide text-surface-500">Your latest analysis</div>
+                    <div class="font-semibold truncate mt-0.5">{{ r.title || r.reference || r.job_id }}</div>
+                    <div class="text-xs text-surface-500 mt-1">
+                        Started {{ fmtDateTime(r.created_at) }}<span *ngIf="r.finished_at"> · ended {{ fmtDateTime(r.finished_at) }}</span>
+                        <span *ngIf="isLive(r.state) && progressText(r)"> · {{ progressText(r) }}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <p-tag [value]="stateLabel(r)" [severity]="stateSeverity(r)" />
+                    <a [routerLink]="['/analysis', r.job_id]"><p-button label="Open analysis" icon="pi pi-arrow-right" iconPos="right" size="small" [outlined]="true" /></a>
+                    <a *ngIf="canAdd && !isLive(r.state)" [routerLink]="['/analysis/new']" [queryParams]="{ regulation: regulationId() }">
+                        <p-button label="Analyse again" icon="pi pi-sparkles" size="small" severity="secondary" [outlined]="true" />
+                    </a>
+                </div>
+            </div>
+            <div *ngIf="r.state === 'done' && r.result === 'deleted'" class="text-xs text-surface-500 mt-3">The result is past the retention period and has been deleted. Analyse again to see requirements.</div>
+            <div *ngIf="r.error" class="text-xs text-red-700 mt-3">{{ r.error }}</div>
+        </div>
+
+        <div *ngIf="earlier(r).length" class="mt-4">
+            <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Your earlier analyses</div>
+            <a
+                *ngFor="let v of earlier(r)"
+                [routerLink]="['/analysis', v.job_id]"
+                class="flex items-center justify-between gap-3 py-2 border-b border-surface-100 dark:border-surface-800 last:border-b-0 no-underline text-inherit hover:bg-surface-50 dark:hover:bg-surface-800 rounded-lg px-2 -mx-2"
+            >
+                <span class="text-sm truncate">{{ fmtDateTime(v.finished_at ?? v.created_at) }}</span>
+                <p-tag [value]="stateLabel(v)" [severity]="stateSeverity(v)" styleClass="text-[10px]" />
+            </a>
+        </div>
+    </ng-container>
+</ng-container>
+
+<app-register-requirement-panel [requirementId]="panelId()" [(visible)]="panelOpen" />

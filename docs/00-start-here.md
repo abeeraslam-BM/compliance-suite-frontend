@@ -5,12 +5,12 @@ screen.
 
 ## What this is
 
-One Angular application with the System X2 look that covers three use cases against two backends:
+One Angular application with the System X2 look that covers three use cases against three backends:
 
 | Module | Use case | Backend | Prefix in the browser |
 |---|---|---|---|
 | Regulatory Library, Update Review | UC-02 | crawler API (UC-2-Regulatory-Compliance-Library, `apis/pipeline_api.py`) | `/crawlerapi` |
-| Compliance Analysis | UC-15 | UC-15 service (separate, port 8015; not built yet, `docs/12-uc15-module.md`) | `/uc15api` |
+| Compliance Analysis | UC-15 | UC-15 API (uc-15-requirements-and-activities, `api/app.py`), through the suite gateway (`docs/13`) | `/uc15api` |
 | Policy and Procedure | UC-108 | policy API (UC-108_policy-module_backend, `api/app.py`) | `/policyapi` |
 
 Nothing in it calls System X2. Login, users, roles and the menu belong to this app
@@ -23,6 +23,8 @@ Nothing in it calls System X2. Login, users, roles and the menu belong to this a
 - The policy API repository, runnable on 8108 (`python -m uvicorn api.app:app --port 8108`).
 - The compliance suite gateway repository: its identity service on 8090 (`docs/07-gateway-sign-in.md`).
   Not needed until the policy screens exist.
+- For the Compliance Analysis screens: the UC-15 repository on 8015 and the gateway's nginx on 8080
+  (`docs/11-run-locally.md` §5).
 - An editor with the Angular language service and Prettier.
 
 ## Run it
@@ -55,7 +57,7 @@ handoff/                 scope, schedule, what to understand
 
 ## Read next
 
-- `docs/01-strip-platform.md` through `docs/11-run-locally.md`, in order. Each is
+- `docs/01-strip-platform.md` through `docs/11-run-locally.md`, then `docs/13-uc15-module.md`, in order. Each is
   short and ends with a check you can run.
 - `handoff/understanding-plan.md` before building a feature.
 - The reference feature: `src/app/features/regulatory-library/`. Open

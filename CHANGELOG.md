@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0 (2026-12-08)
+
+- UC-15 Compliance Analysis connected (`docs/13-uc15-module.md`), through the suite gateway as
+  `/uc15api` in the dev proxy, nginx and the Dockerfile.
+- Analysis Queue: the person's analyses per regulation with earlier versions, progress, review
+  counts from the list, cancel, archive and restore, quiet polling and end-of-analysis notices.
+- New Analysis: from the library (a regulator, then its regulations 50 at a time; one record by
+  `?regulation=`) or from PDF and Word files; the earlier version sent automatically; every start
+  option; size limits checked before sending; the model picker when UC-15 offers a shortlist.
+- Analysis detail: summary tiles and the AI notice, Requirements, Activities, Flags and Sections
+  tabs, a requirement side panel with its source text, export to Excel, CSV or JSON.
+- Requirement Register and Activity Register across regulations: server-side paging and filters,
+  side panel, export under the filters.
+- Elsewhere: a "Requirements to review" tile on the Overview, an Analyse button and a Requirements
+  tab on Regulation detail, the Requirements tab on Library Details, a UC-15 card on Service Health; UC-15 permission codes and menu rows.
+
 ## 0.5.1 (2026-12-03)
 
 - Compliance Rule List: CSV export of the ticked rows or the page, row checkboxes with a

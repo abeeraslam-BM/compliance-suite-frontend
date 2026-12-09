@@ -10,7 +10,7 @@ on System X2 services. It carries three modules against two backends:
 | Module | Use case | Backend | Proxy prefix |
 |---|---|---|---|
 | Regulatory Library and Update Review | UC-02 | UC-2-Regulatory-Compliance-Library API (`apis/pipeline_api.py`) | `/crawlerapi` → port 8000 |
-| Compliance Analysis (requirements, activities, gap analysis) | UC-15 | same API, the analysis endpoints | `/crawlerapi` |
+| Compliance Analysis (requirements, activities, gap analysis) | UC-15 | same API, the analysis endpoints (as planned; built against UC-15's own API instead, see phase 2) | `/crawlerapi` |
 | Policy and Procedure (library, checks, ask) | UC-108 | UC-108_policy-module_backend (`api/app.py`) | `/policyapi` → port 8001 |
 
 Both backends default to port 8000. The policy API runs on 8001 for this system; no backend code
@@ -53,6 +53,16 @@ page (`/scheduler/jobs`, `/health`, `/metrics`). Not built: admin cache tools (`
 Developer Implementation Guide does not allow a front end to call platform services such as the cache.
 
 ## Phase 2: UC-15 compliance analysis
+
+**Done 2026-12-08, differently from the plan below** (`docs/13-uc15-module.md`). UC-15 became its own
+service with its own database, reached through the suite gateway as `/uc15api`, not the crawler API's
+analysis endpoints. Built: Analysis Queue, New Analysis (library or upload), analysis detail with
+export, Requirement and Activity Registers across regulations (the cross-regulation list endpoint
+asked for below now exists in UC-15), and links from the Overview, Regulation detail, Library Details and Service Health.
+Model choice: offered from UC-15's approved shortlist only, never a free model name, as the lead
+asked on 2026-11-26. Gap analysis and control or KPI mappings were not part of this phase.
+
+The original plan:
 
 Per regulation: start analysis (`POST /regulation/{id}/analyze`, staged and full analysis
 triggers), progress (`GET /regulation/{id}/analyze`, `/analysis/batches/{id}`), requirements with

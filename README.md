@@ -10,8 +10,8 @@ State on 2026-12-03: UC-02 complete, UC-108 ported, administration built, UC-15 
 ## Start here
 
 1. `docs/00-start-here.md`: prerequisites, run it, sign in.
-2. `docs/11-run-locally.md`: all three services on one machine.
-3. `docs/01-strip-platform.md` to `docs/10-admin.md`: how the application was built, one step per
+2. `docs/11-run-locally.md`: all the services on one machine.
+3. `docs/01-strip-platform.md` to `docs/10-admin.md`, and `docs/13-uc15-module.md`: how the application was built, one step per
    file. Each says what changed, where, why, and how to check it.
 4. `docs/12-uc15-module.md`: the steps for adding the UC-15 module the same way.
 5. `handoff/standalone-plan.md` (scope and phases) and `handoff/gateway-integration-plan.md`
@@ -33,10 +33,15 @@ Three services, each started from its own repository:
 .venv\Scripts\python -m uvicorn apis.pipeline_api:app --host 127.0.0.1 --port 8000
 # UC-108_policy-module_backend: the policy API (docs/09 for its database and .env)
 .venv\Scripts\python -m uvicorn api.app:app --host 127.0.0.1 --port 8108
+# uc-15-requirements-and-activities: the UC-15 API, reached only through the gateway (docs/11 §5)
+venv\Scripts\python.exe -m uvicorn api.app:create_app --factory --host 127.0.0.1 --port 8015
+# compliance-suite-gateway: nginx on 8080, holds UC-15's gateway key
+C:\tools\nginx\nginx.exe -p gateway -c nginx.conf
 ```
 
-`proxy.conf.json` maps `/auth` to 8090, `/crawlerapi` to 8000 and `/policyapi` to 8108. When the
-suite gateway runs, all three prefixes point at it (port 8080) instead.
+`proxy.conf.json` maps `/auth` to 8090, `/crawlerapi` to 8000, `/policyapi` to 8108, and
+`/uc15api` to the suite gateway on 8080 (UC-15 refuses calls without the gateway's key, which never
+reaches the browser). When the gateway fronts everything, all four prefixes point at it.
 
 Sign in with an account created in the identity service (`python -m app.cli create-user`). Roles
 in the alpha: `officer` (the compliance screens) and `admin` (users, settings and health). An
@@ -52,7 +57,7 @@ account with both roles sees everything.
 | Regulatory Update Review | Regulatory Update Queue, Review | `/regulatory/updates`, `/regulatory/updates/:runId/changes/:changeId` | crawler API |
 | Regulatory Update Review | Regulator Monitoring | `/regulatory/monitoring` | crawler API |
 | Regulatory Update Review | Sync Configuration | `/regulatory/sync` | crawler API |
-| Compliance Analysis | Analysis Queue, Requirement Register, Activity Register | `/analysis/...` | placeholders; `docs/12-uc15-module.md` says how to build the module |
+| Compliance Analysis | Analysis Queue, New Analysis, Analysis, Requirement Register, Activity Register | `/analysis/queue`, `/analysis/new`, `/analysis/:jobId`, `/analysis/requirements`, `/analysis/activities` | UC-15 through the suite gateway (`docs/13`) |
 | Policy and Procedure | Policy Home, Policies and Procedures, Upload, Document, Compliance Checks, Ask the Library, Policy Configuration | `/policy/...` | policy API (ported from the UC-108 front end, `docs/09`) |
 | Administration | Users and Roles | `/admin/users` | identity service (`docs/10`) |
 | Administration | Application Settings | `/admin/settings` | none: a map of where settings live |
@@ -82,7 +87,7 @@ src/app/features/
   policy/                         UC-108: ported feature under a shell component (bell, pop-ups)
   admin/                          Users and Roles, Application Settings, Service Health
   overview/                       home page
-  analysis/                       UC-15 placeholders
+  analysis/                       UC-15: queue, new analysis, analysis detail, registers (docs/13)
 src/app/shared/components/        placeholder page, stat card
 src/app/pages/                    login, not found
 ```
@@ -91,7 +96,7 @@ src/app/pages/                    login, not found
 
 ```
 docker build -t compliance-suite-frontend .
-docker run -p 8081:80 -e IDENTITY_UPSTREAM=identity-host:8090 -e CRAWLER_API_UPSTREAM=api-host:8000 -e POLICY_API_UPSTREAM=policy-host:8108 compliance-suite-frontend
+docker run -p 8081:80 -e IDENTITY_UPSTREAM=identity-host:8090 -e CRAWLER_API_UPSTREAM=api-host:8000 -e POLICY_API_UPSTREAM=policy-host:8108 -e UC15_API_UPSTREAM=gateway-host:8080 compliance-suite-frontend
 ```
 
 ## Conventions
@@ -106,6 +111,7 @@ docker run -p 8081:80 -e IDENTITY_UPSTREAM=identity-host:8090 -e CRAWLER_API_UPS
 ## Known gaps
 
 - Backend points the screens work around are listed per module: `docs/08-uc2-complete.md`
-  (crawler API), `docs/09-uc108-port.md` (policy API), `docs/10-admin.md` (identity service).
+  (crawler API), `docs/09-uc108-port.md` (policy API), `docs/10-admin.md` (identity service),
+  `docs/13-uc15-module.md` (UC-15, and UC-2's regulator filter).
 - The crawler API has no text search, sort or date filter on `/regulations` (the rule list applies
   them to the loaded page) and no server-side sync scope, schedule or saved views.

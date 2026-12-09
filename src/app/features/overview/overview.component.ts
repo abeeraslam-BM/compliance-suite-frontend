@@ -4,6 +4,11 @@ import { RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
+import { PERMISSIONS } from '@/core/models/app-user.model';
+import { AuthService } from '@/core/services/auth.service';
+import { AnalysisListRow, AnalysisRow } from '@/features/analysis/models/analysis.model';
+import { Uc15ApiService } from '@/features/analysis/services/uc15-api.service';
+import { uc15ErrorText } from '@/features/analysis/utils/uc15-errors';
 import { Run } from '@/features/regulatory-library/models/regulatory.model';
 import { CrawlerApiService } from '@/features/regulatory-library/services/crawler-api.service';
 import { acronymOf, alertSeverity, apiErrorText, fmtDateTime, fmtDuration, fmtNumber, runStateLabel, runStateSeverity } from '@/features/regulatory-library/utils/display';
@@ -22,7 +27,12 @@ interface PipelineStep {
     link: string;
 }
 
-/** Home page: counts and recent syncs from the regulatory library, with the analysis and policy modules shown as placeholders until they are connected. */
+/** A regulation's newest finished analysis whose result is still kept, if any (`versions` is newest first). */
+function latestFinished(row: AnalysisListRow): AnalysisRow | null {
+    return [row, ...(row.versions ?? [])].find((a) => a.state === 'done' && a.result === 'available') ?? null;
+}
+
+/** Home page: counts and recent syncs from the regulatory library, requirements to review from compliance analysis, and the policy module as a placeholder until it is connected. */
 @Component({
     selector: 'app-overview',
     standalone: true,
@@ -31,6 +41,10 @@ interface PipelineStep {
 })
 export class OverviewComponent implements OnInit {
     private api = inject(CrawlerApiService);
+    private uc15 = inject(Uc15ApiService);
+
+    /** The tile reads UC-15 only for people who may see analyses; others keep the placeholder. */
+    readonly canSeeAnalysis = inject(AuthService).hasPermission(PERMISSIONS.uc15AnalysisView);
 
     // regulations({limit: 1}): total in the library and the per-country split
     readonly regulationsTotal = signal<number | null>(null);
@@ -43,6 +57,12 @@ export class OverviewComponent implements OnInit {
     readonly pendingTotal = signal<number | null>(null);
     readonly loadingMetrics = signal(true);
     readonly metricsError = signal<string | null>(null);
+
+    // uc15.analyses() + each latest finished analysis's summary: requirements flagged for review
+    readonly reviewTotal = signal<number | null>(null);
+    readonly reviewAnalyses = signal(0);
+    readonly loadingReview = signal(false);
+    readonly reviewError = signal<string | null>(null);
 
     // runs({limit: 6}): the recent activity timeline
     readonly runs = signal<Run[]>([]);
@@ -86,6 +106,34 @@ export class OverviewComponent implements OnInit {
         this.loadRegulations();
         this.loadMetrics();
         this.loadRuns();
+        this.loadReview();
+    }
+
+    /**
+     * Requirements to review: the sum of `needs_review` over the newest finished analysis of each
+     * regulation the person analysed, from the counts each row of GET /v1/analyses carries (B2): one call.
+     */
+    private loadReview(): void {
+        if (!this.canSeeAnalysis) return;
+        this.loadingReview.set(true);
+        this.reviewError.set(null);
+        this.uc15.analyses(false, { quiet: true }).subscribe({
+            next: (r) => {
+                const finished = r.analyses.map(latestFinished).filter((a): a is AnalysisRow => a !== null);
+                this.reviewAnalyses.set(finished.length);
+                this.reviewTotal.set(finished.reduce((sum, a) => sum + (a.summary?.needs_review ?? 0), 0));
+                this.loadingReview.set(false);
+            },
+            error: (err) => {
+                this.reviewError.set(uc15ErrorText(err));
+                this.loadingReview.set(false);
+            }
+        });
+    }
+
+    reviewCaption(): string {
+        const n = this.reviewAnalyses();
+        return n ? `Flagged in your latest ${n === 1 ? 'analysis' : n + ' analyses'}` : 'No finished analysis yet';
     }
 
     private loadRegulations(): void {

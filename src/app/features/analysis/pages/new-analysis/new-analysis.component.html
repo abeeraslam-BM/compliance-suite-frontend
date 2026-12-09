@@ -1,0 +1,240 @@
+<div class="card">
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-4">
+        <div>
+            <h1 class="text-2xl font-semibold m-0">New Analysis</h1>
+            <p class="text-surface-500 text-sm mt-1 mb-0">Draw requirements and activities from a regulation by AI. The result is for a person to check.</p>
+        </div>
+        <p-button label="Analysis Queue" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" routerLink="/analysis/queue" />
+    </div>
+
+    <p-tabs [value]="source" (valueChange)="setSource($event)">
+        <p-tablist>
+            <p-tab value="library"><i class="pi pi-book mr-2"></i>From the library</p-tab>
+            <p-tab value="upload"><i class="pi pi-upload mr-2"></i>Upload files</p-tab>
+        </p-tablist>
+        <p-tabpanels>
+            <!-- from the library -->
+            <p-tabpanel value="library">
+                <div *ngIf="libraryError()" class="p-4 mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm"><i class="pi pi-exclamation-triangle mr-2"></i>{{ libraryError() }}</div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2" for="libraryRegulator">Regulator</label>
+                        <p-select
+                            inputId="libraryRegulator"
+                            [options]="libraryRegulators()"
+                            optionLabel="label"
+                            optionValue="value"
+                            [(ngModel)]="libraryRegulator"
+                            (ngModelChange)="pickLibraryRegulator()"
+                            [filter]="true"
+                            [showClear]="true"
+                            placeholder="Choose a regulator"
+                            styleClass="w-full"
+                        />
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium mb-2" for="regulation">Regulation</label>
+                        <p-select
+                            inputId="regulation"
+                            [options]="regulationOptions()"
+                            optionLabel="label"
+                            optionValue="value"
+                            [(ngModel)]="regulationId"
+                            (ngModelChange)="pickRegulation($event)"
+                            [filter]="true"
+                            filterBy="search"
+                            [virtualScroll]="regulationOptions().length > 100"
+                            [virtualScrollItemSize]="44"
+                            [loading]="loadingRegulations()"
+                            [disabled]="!libraryRegulator"
+                            [showClear]="true"
+                            [placeholder]="libraryRegulator ? 'Search the regulations listed by title or reference' : 'Choose a regulator first'"
+                            emptyMessage="No regulations from this regulator in the library"
+                            emptyFilterMessage="None of the regulations listed match. Load more, or open the record from the Compliance Library and press Analyse."
+                            styleClass="w-full"
+                        >
+                            <ng-template let-o pTemplate="item">
+                                <div class="min-w-0">
+                                    <div class="truncate">{{ o.label }}</div>
+                                    <div class="text-[11px] text-surface-400 truncate">{{ o.regulator }}</div>
+                                </div>
+                            </ng-template>
+                        </p-select>
+                        <div *ngIf="libraryRegulator && regulationTotal()" class="flex flex-wrap items-center gap-2 mt-1 text-xs text-surface-500">
+                            <span>Showing {{ regulations().length.toLocaleString('en-GB') }} of {{ regulationTotal().toLocaleString('en-GB') }}, newest first</span>
+                            <p-button *ngIf="regulations().length < regulationTotal()" label="Load 50 more" size="small" [link]="true" [disabled]="loadingRegulations()" (onClick)="loadMoreRegulations()" />
+                        </div>
+                    </div>
+                </div>
+
+                <div *ngIf="loadingVersions()" class="py-4 text-sm text-surface-400"><i class="pi pi-spin pi-spinner mr-2"></i>Reading the regulation's versions</div>
+
+                <div *ngIf="regulation() && !loadingVersions()" class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                        <div class="text-xs uppercase tracking-wide text-surface-500 mb-2"><i class="pi pi-file mr-1"></i>Analysed</div>
+                        <ng-container *ngIf="current() as cur">
+                            <div class="text-sm font-medium">{{ cur.version ? 'Version stored ' + fmtDateTime(cur.version.updated_date || cur.version.created_at) : 'The record as stored (no versions)' }}</div>
+                            <div class="text-xs text-surface-500 mt-1">{{ cur.text.length.toLocaleString('en-GB') }} characters of text<span *ngIf="cur.html"> with its HTML</span></div>
+                            <div *ngIf="!cur.text.trim()" class="text-xs text-red-600 mt-1">This record has no text to analyse. Upload the document instead.</div>
+                        </ng-container>
+                    </div>
+                    <div class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
+                        <div class="text-xs uppercase tracking-wide text-surface-500 mb-2"><i class="pi pi-history mr-1"></i>Compared with</div>
+                        <ng-container *ngIf="previous() as prev; else noPrevious">
+                            <div class="text-sm font-medium">Version stored {{ fmtDateTime(prev.version?.updated_date || prev.version?.created_at) }}</div>
+                            <div class="text-xs text-surface-500 mt-1">Sent automatically. Sections that haven't changed are not analysed again unless "Analyse every section" is ticked.</div>
+                        </ng-container>
+                        <ng-template #noPrevious>
+                            <div class="text-sm font-medium">No earlier version</div>
+                            <div class="text-xs text-surface-500 mt-1">Every section is analysed.</div>
+                        </ng-template>
+                    </div>
+                </div>
+            </p-tabpanel>
+
+            <!-- upload -->
+            <p-tabpanel value="upload">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <div class="text-sm font-medium mb-2">Documents to analyse</div>
+                        <div
+                            class="p-6 rounded-lg border-2 border-dashed text-center cursor-pointer transition-colors"
+                            [ngClass]="dragOver === 'files' ? 'border-primary bg-primary-50 dark:bg-surface-800' : 'border-surface-200 dark:border-surface-700'"
+                            (click)="filesInput.click()"
+                            (dragover)="onDragOver($event, 'files')"
+                            (dragleave)="onDragOver($event, null)"
+                            (drop)="onDrop($event, 'files')"
+                        >
+                            <i class="pi pi-cloud-upload text-2xl text-surface-400 block mb-2"></i>
+                            <div class="text-sm">Drop PDF or Word files here, or click to choose</div>
+                            <div class="text-xs text-surface-400 mt-1">Up to {{ fmtBytes(limits.fileBytes) }} each</div>
+                            <input #filesInput type="file" multiple [accept]="accept" class="hidden" (change)="onPick($event, 'files')" />
+                        </div>
+                        <ul class="list-none p-0 m-0 mt-2">
+                            <li *ngFor="let f of files()" class="flex items-center justify-between gap-2 py-1 text-sm">
+                                <span class="truncate"
+                                    ><i class="pi pi-file mr-2 text-surface-400"></i>{{ f.name }} <span class="text-xs text-surface-400">{{ fmtBytes(f.size) }}</span></span
+                                >
+                                <p-button icon="pi pi-times" size="small" [text]="true" [rounded]="true" severity="secondary" (onClick)="removeFile(f, 'files')" pTooltip="Remove" ariaLabel="Remove" />
+                            </li>
+                        </ul>
+                    </div>
+                    <div>
+                        <div class="text-sm font-medium mb-2">Earlier version <span class="font-normal text-surface-400">(optional)</span></div>
+                        <div
+                            class="p-6 rounded-lg border-2 border-dashed text-center cursor-pointer transition-colors"
+                            [ngClass]="dragOver === 'previous' ? 'border-primary bg-primary-50 dark:bg-surface-800' : 'border-surface-200 dark:border-surface-700'"
+                            (click)="previousInput.click()"
+                            (dragover)="onDragOver($event, 'previous')"
+                            (dragleave)="onDragOver($event, null)"
+                            (drop)="onDrop($event, 'previous')"
+                        >
+                            <i class="pi pi-history text-2xl text-surface-400 block mb-2"></i>
+                            <div class="text-sm">The version before, to analyse only what changed</div>
+                            <div class="text-xs text-surface-400 mt-1">PDF or Word</div>
+                            <input #previousInput type="file" multiple [accept]="accept" class="hidden" (change)="onPick($event, 'previous')" />
+                        </div>
+                        <ul class="list-none p-0 m-0 mt-2">
+                            <li *ngFor="let f of previousFiles()" class="flex items-center justify-between gap-2 py-1 text-sm">
+                                <span class="truncate"
+                                    ><i class="pi pi-file mr-2 text-surface-400"></i>{{ f.name }} <span class="text-xs text-surface-400">{{ fmtBytes(f.size) }}</span></span
+                                >
+                                <p-button icon="pi pi-times" size="small" [text]="true" [rounded]="true" severity="secondary" (onClick)="removeFile(f, 'previous')" pTooltip="Remove" ariaLabel="Remove" />
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </p-tabpanel>
+        </p-tabpanels>
+    </p-tabs>
+
+    <!-- options -->
+    <div class="mt-6 pt-4 border-t border-surface-200 dark:border-surface-700">
+        <div class="text-lg font-semibold mb-3">Details and options</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium mb-1" for="title">Title</label>
+                <input pInputText id="title" class="w-full" maxlength="500" [(ngModel)]="title" (ngModelChange)="changed()" placeholder="Shown in the queue" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1" for="regulator">Regulator</label>
+                <input pInputText id="regulator" class="w-full" maxlength="300" [(ngModel)]="regulator" (ngModelChange)="changed()" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1" for="reference">Reference</label>
+                <input pInputText id="reference" class="w-full" maxlength="300" [(ngModel)]="reference" (ngModelChange)="changed()" />
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1" for="published">Publication date</label>
+                <input pInputText id="published" class="w-full" maxlength="50" [(ngModel)]="publicationDate" (ngModelChange)="changed()" placeholder="As the regulator gives it" />
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <div class="text-sm font-medium mb-1">What to produce</div>
+            <p-selectbutton [options]="layerOptions" optionLabel="label" optionValue="value" [(ngModel)]="layers" (ngModelChange)="changed()" [allowEmpty]="false" />
+        </div>
+
+        <div class="mt-4" *ngIf="modelOptions() as opts">
+            <div class="text-sm font-medium mb-1">Models</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-surface-500 mb-1" for="extractor">Finds requirements and designs activities</label>
+                    <p-select inputId="extractor" [options]="opts.extractors" optionLabel="label" optionValue="model" [(ngModel)]="extractor" (ngModelChange)="pickExtractor()" styleClass="w-full">
+                        <ng-template let-o #item>
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span>{{ o.label }}</span>
+                                <p-tag [value]="tierLabel[o.tier] ?? o.tier" [severity]="o.tier === 'standard' ? 'success' : 'warn'" />
+                            </div>
+                        </ng-template>
+                    </p-select>
+                    <div class="text-xs text-surface-500 mt-1">{{ optionHint(extractorOption()) }}</div>
+                </div>
+                <div>
+                    <label class="block text-xs text-surface-500 mb-1" for="reviewer">Reviews the results (another model family)</label>
+                    <p-select inputId="reviewer" [options]="reviewerOptions()" optionLabel="label" optionValue="model" [(ngModel)]="reviewer" (ngModelChange)="changed()" styleClass="w-full">
+                        <ng-template let-o #item>
+                            <div class="flex items-center justify-between gap-2 w-full">
+                                <span>{{ o.label }}</span>
+                                <p-tag [value]="tierLabel[o.tier] ?? o.tier" [severity]="o.tier === 'standard' ? 'success' : 'secondary'" />
+                            </div>
+                        </ng-template>
+                    </p-select>
+                    <div class="text-xs text-surface-500 mt-1">{{ optionHint(reviewerOption()) }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-3">
+            <div class="flex items-start gap-2">
+                <p-checkbox inputId="reanalyse" [binary]="true" [(ngModel)]="reanalyse" (ngModelChange)="changed()" />
+                <label for="reanalyse" class="text-sm">
+                    <span class="font-medium">Analyse every section</span>
+                    <span class="block text-xs text-surface-500">Even sections unchanged since the earlier version. Costs more and takes longer.</span>
+                </label>
+            </div>
+            <div class="flex items-start gap-2">
+                <p-checkbox inputId="selection" [binary]="true" [(ngModel)]="selection" (ngModelChange)="changed()" />
+                <label for="selection" class="text-sm">
+                    <span class="font-medium">Only part of the regulation</span>
+                    <span class="block text-xs text-surface-500">Nothing outside these sections is treated as removed from the regulation.</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <label class="block text-sm font-medium mb-1" for="types">Requirement types <span class="font-normal text-surface-400">(optional)</span></label>
+            <p-autocomplete inputId="types" [(ngModel)]="requirementTypes" (ngModelChange)="changed()" [multiple]="true" [typeahead]="false" styleClass="w-full" placeholder="Type a type and press Enter; leave empty for the standard list" />
+        </div>
+
+        <p-message *ngFor="let p of problems()" severity="warn" styleClass="mt-4" [text]="p" />
+        <div *ngIf="submitError()" class="p-4 mt-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm"><i class="pi pi-exclamation-triangle mr-2"></i>{{ submitError() }}</div>
+
+        <div class="flex items-center justify-end gap-2 mt-6">
+            <span class="text-xs text-surface-500 mr-auto">Large regulations can take hours. You can leave this page; the queue shows progress.</span>
+            <p-button label="Cancel" severity="secondary" [text]="true" routerLink="/analysis/queue" />
+            <p-button label="Start analysis" icon="pi pi-play" [disabled]="!canSubmit()" [loading]="submitting()" (onClick)="submit()" />
+        </div>
+    </div>
+</div>

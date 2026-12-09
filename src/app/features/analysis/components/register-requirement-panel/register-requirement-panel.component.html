@@ -1,0 +1,115 @@
+<p-drawer [(visible)]="visible" position="right" [style]="{ width: 'min(42rem, 95vw)' }" header="Requirement">
+    <div *ngIf="loading()" class="py-6 text-sm text-surface-400"><i class="pi pi-spin pi-spinner mr-2"></i>Reading the requirement</div>
+    <div *ngIf="error()" class="p-3 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm"><i class="pi pi-exclamation-triangle mr-2"></i>{{ error() }}</div>
+    <div *ngIf="detail() as d" class="flex flex-col gap-4 text-sm">
+        <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="text-xs font-mono text-surface-500">#{{ d.requirement_id }}</span>
+                <p-tag [value]="dispositionLabel(d.disposition)" [severity]="dispositionSeverity(d.disposition)" />
+                <p-tag *ngIf="d.type" [value]="d.type" severity="secondary" />
+                <p-tag *ngIf="d.found_by" [value]="'Found by ' + d.found_by" severity="info" />
+                <p-tag *ngIf="!d.current" value="Superseded" severity="warn" />
+            </div>
+            <div class="text-lg font-semibold">{{ d.title }}</div>
+            <div class="mt-1">{{ d.description }}</div>
+        </div>
+
+        <div *ngIf="d.needs_review" class="p-3 rounded-lg border border-orange-200 bg-orange-50 text-orange-800">
+            <div class="font-medium"><i class="pi pi-flag-fill mr-2"></i>Needs a person's check</div>
+            <ul *ngIf="d.review_reasons.length" class="m-0 mt-1 pl-5">
+                <li *ngFor="let reason of d.review_reasons">{{ reason }}</li>
+            </ul>
+        </div>
+
+        <div class="p-3 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500 mb-1">Regulation</div>
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold">{{ d.regulation_title || 'Untitled regulation' }}</span>
+                <p-tag *ngIf="d.regulation_source === 'upload'" value="Uploaded" severity="secondary" />
+            </div>
+            <div class="text-xs text-surface-500 mt-1">
+                <span *ngIf="d.regulator">{{ d.regulator }}</span
+                ><span *ngIf="d.regulator && d.regulation_reference"> · </span><span *ngIf="d.regulation_reference">{{ d.regulation_reference }}</span>
+            </div>
+            <div class="text-xs text-surface-500 mt-1">
+                Added to the register {{ fmtDate(d.created_on) }}<span *ngIf="d.publication_date">, from the version published {{ fmtDate(d.publication_date) }}</span
+                ><span *ngIf="!d.current">; replaced by a later version</span>
+            </div>
+            <div *ngIf="d.source_refs.length || d.source_reference" class="text-xs text-surface-500 mt-1">
+                Source:
+                <span *ngFor="let s of d.source_refs; let last = last">{{ s.source_reference }}{{ last ? '' : '; ' }}</span>
+                <span *ngIf="!d.source_refs.length">{{ d.source_reference }}</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <div class="text-xs uppercase tracking-wide text-surface-500">Who must act</div>
+                <div>{{ d.actor || '—' }}</div>
+            </div>
+            <div>
+                <div class="text-xs uppercase tracking-wide text-surface-500">Nature</div>
+                <div>{{ d.nature || '—' }}</div>
+            </div>
+            <div *ngIf="d.condition" class="col-span-2">
+                <div class="text-xs uppercase tracking-wide text-surface-500">Condition</div>
+                <div>{{ d.condition }}</div>
+            </div>
+            <div *ngIf="d.disposition_reason" class="col-span-2">
+                <div class="text-xs uppercase tracking-wide text-surface-500">Why this disposition</div>
+                <div>{{ d.disposition_reason }}</div>
+            </div>
+            <div *ngIf="d.cross_references.length" class="col-span-2">
+                <div class="text-xs uppercase tracking-wide text-surface-500">Cross-references</div>
+                <div>{{ d.cross_references.join('; ') }}</div>
+            </div>
+        </div>
+
+        <div class="p-3 rounded-lg border border-surface-200 dark:border-surface-700">
+            <div class="text-xs uppercase tracking-wide text-surface-500 mb-1">{{ d.activities.length > 1 ? 'Activities' : 'Activity' }}</div>
+            <div *ngFor="let a of d.activities; let last = last" [class.mb-3]="!last" [class.pb-3]="!last" [class.border-b]="!last" class="border-surface-100 dark:border-surface-800">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-semibold">{{ a.title || '—' }}</span>
+                    <p-tag *ngIf="a.priority" [value]="a.priority" [severity]="prioritySeverity(a.priority)" />
+                    <p-tag *ngIf="a.frequency_type" [value]="a.frequency_type" severity="secondary" />
+                    <i *ngIf="a.needs_review" class="pi pi-flag-fill text-orange-500"></i>
+                </div>
+                <div class="mt-1">{{ a.description }}</div>
+                <div class="grid grid-cols-2 gap-3 mt-2">
+                    <div>
+                        <div class="text-xs text-surface-500">Department</div>
+                        <div>{{ a.suggested_department || '—' }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-surface-500">Frequency</div>
+                        <div>{{ a.frequency || '—' }}</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-surface-500">Activity type</div>
+                        <div>{{ a.suggested_activity_type || '—' }}</div>
+                    </div>
+                </div>
+                <div *ngIf="evidence(a.evidence_expected).length" class="mt-2">
+                    <div class="text-xs text-surface-500">Evidence expected</div>
+                    <ul class="m-0 pl-5">
+                        <li *ngFor="let e of evidence(a.evidence_expected)">{{ e }}</li>
+                    </ul>
+                </div>
+                <ul *ngIf="a.review_reasons.length" class="m-0 mt-2 pl-5 text-xs text-orange-700">
+                    <li *ngFor="let reason of a.review_reasons">{{ reason }}</li>
+                </ul>
+            </div>
+            <div *ngIf="!d.activities.length" class="text-surface-500">No activity: the bank need not act on this requirement.</div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span class="text-xs text-surface-500">{{ d.job_id ? 'The source sentence and section text are in your analysis.' : 'You have not analysed this regulation yet.' }}</span>
+            <a *ngIf="d.job_id" [routerLink]="['/analysis', d.job_id]" (click)="visible.set(false)">
+                <p-button label="Open analysis" icon="pi pi-arrow-right" iconPos="right" size="small" [outlined]="true" />
+            </a>
+            <a *ngIf="!d.job_id && canAdd && d.regulation_source === 'library'" [routerLink]="['/analysis/new']" [queryParams]="{ regulation: d.regulation_id }" (click)="visible.set(false)">
+                <p-button label="Analyse" icon="pi pi-sparkles" size="small" />
+            </a>
+        </div>
+    </div>
+</p-drawer>

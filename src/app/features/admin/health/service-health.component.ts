@@ -11,6 +11,10 @@ import { StatCardComponent } from '@/shared/components/stat-card/stat-card.compo
 import { CrawlerApiService } from '@/features/regulatory-library/services/crawler-api.service';
 import { MetricsResponse, SchedulerJob, SchedulerJobsResponse } from '@/features/regulatory-library/models/regulatory.model';
 import { TagSeverity, alertSeverity, fmtDateTime, fmtDuration, fmtNumber, runStateSeverity } from '@/features/regulatory-library/utils/display';
+import { HttpErrorResponse } from '@angular/common/http';
+import { AboutResponse } from '@/features/analysis/models/analysis.model';
+import { Uc15ApiService } from '@/features/analysis/services/uc15-api.service';
+import { uc15ErrorText } from '@/features/analysis/utils/uc15-errors';
 import { ServiceHealth, ServiceStatus, SuiteHealthService } from '../services/suite-health.service';
 
 /** The `api` object of GET /metrics, which the shared model leaves untyped. */
@@ -41,7 +45,7 @@ interface JobRow {
 }
 
 interface ServiceCard {
-    key: 'identity' | 'crawler' | 'policy';
+    key: 'identity' | 'crawler' | 'policy' | 'uc15';
     name: string;
     path: string;
     health: ServiceHealth | null;
@@ -52,7 +56,8 @@ const AUTO_REFRESH_MS = 30_000;
 
 /**
  * Service Health: one card per service (GET /auth/health, GET /crawlerapi/health,
- * GET /policyapi/health through SuiteHealthService), then the crawler's own counters
+ * GET /policyapi/health through SuiteHealthService, and GET /uc15api/v1/about through
+ * Uc15ApiService, which needs SUITE.HEALTH:VIEW like this page), then the crawler's own counters
  * (GET /crawlerapi/metrics) and its schedule (GET /crawlerapi/scheduler/jobs) through
  * CrawlerApiService. Read-only; the optional 30 s auto-refresh stops when the page is left.
  * Metrics and scheduler are only requested when the crawler health probe got an answer, so a
@@ -67,6 +72,8 @@ const AUTO_REFRESH_MS = 30_000;
 export class ServiceHealthComponent implements OnInit, OnDestroy {
     private suite = inject(SuiteHealthService);
     private api = inject(CrawlerApiService);
+    private uc15 = inject(Uc15ApiService);
+    readonly uc15Path = `${this.uc15.baseUrl}/v1/about`;
 
     // service cards
     readonly identity = signal<ServiceHealth | null>(null);
@@ -75,12 +82,17 @@ export class ServiceHealthComponent implements OnInit, OnDestroy {
     readonly checkingIdentity = signal(false);
     readonly checkingCrawler = signal(false);
     readonly checkingPolicy = signal(false);
+    readonly analysis = signal<ServiceHealth | null>(null);
+    readonly about = signal<AboutResponse | null>(null);
+    readonly checkingAnalysis = signal(false);
     readonly cards = computed<ServiceCard[]>(() => [
         { key: 'identity', name: 'Identity service', path: this.suite.identityPath, health: this.identity(), checking: this.checkingIdentity() },
         { key: 'crawler', name: 'Crawler API (UC-2)', path: this.suite.crawlerPath, health: this.crawler(), checking: this.checkingCrawler() },
-        { key: 'policy', name: 'Policy API (UC-108)', path: this.suite.policyPath, health: this.policy(), checking: this.checkingPolicy() }
+        { key: 'policy', name: 'Policy API (UC-108)', path: this.suite.policyPath, health: this.policy(), checking: this.checkingPolicy() },
+        { key: 'uc15', name: 'Analysis API (UC-15)', path: this.uc15Path, health: this.analysis(), checking: this.checkingAnalysis() }
     ]);
-    readonly anyChecking = computed(() => this.checkingIdentity() || this.checkingCrawler() || this.checkingPolicy());
+    readonly anyChecking = computed(() => this.checkingIdentity() || this.checkingCrawler() || this.checkingPolicy() || this.checkingAnalysis());
+    readonly promptVersions = computed(() => Object.entries(this.about()?.prompt_versions ?? {}).map(([name, version]) => ({ name, version })));
 
     // crawler metrics
     readonly metrics = signal<MetricsResponse | null>(null);
@@ -141,6 +153,7 @@ export class ServiceHealthComponent implements OnInit, OnDestroy {
             this.policy.set(h);
             this.checkingPolicy.set(false);
         });
+        this.checkAnalysis();
         this.checkingCrawler.set(true);
         this.suite.crawlerHealth().subscribe((h) => {
             this.crawler.set(h);
@@ -153,6 +166,38 @@ export class ServiceHealthComponent implements OnInit, OnDestroy {
             }
             this.loadMetrics();
             this.loadScheduler();
+        });
+    }
+
+    /**
+     * UC-15 has no open health route; GET /v1/about answers only when the service, the gateway and
+     * the person's sign-in all work, so an answer is "healthy" and any HTTP error is "degraded"
+     * with UC-15's own message. Sent quiet: the card shows the failure, not a toast.
+     */
+    checkAnalysis(): void {
+        this.checkingAnalysis.set(true);
+        const started = performance.now();
+        const done = (status: ServiceStatus, detail: string, httpStatus: number | null): ServiceHealth => ({
+            ok: status === 'healthy',
+            status,
+            detail,
+            httpStatus,
+            ms: Math.round(performance.now() - started),
+            checkedAt: new Date().toISOString()
+        });
+        this.uc15.about({ quiet: true }).subscribe({
+            next: (a) => {
+                this.about.set(a);
+                const models = a.models?.length ?? 0;
+                this.analysis.set(done('healthy', `API v${a.api_version} · ${models} model${models === 1 ? '' : 's'} · storage ${a.storage ? 'on' : 'off'}`, 200));
+                this.checkingAnalysis.set(false);
+            },
+            error: (err: unknown) => {
+                const http = err instanceof HttpErrorResponse && err.status > 0 ? err.status : null;
+                this.about.set(null);
+                this.analysis.set(done(http ? 'degraded' : 'unreachable', http ? uc15ErrorText(err) : 'no answer', http));
+                this.checkingAnalysis.set(false);
+            }
         });
     }
 
