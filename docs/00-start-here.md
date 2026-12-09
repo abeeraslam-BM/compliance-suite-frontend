@@ -10,7 +10,7 @@ One Angular application with the System X2 look that covers three use cases agai
 | Module | Use case | Backend | Prefix in the browser |
 |---|---|---|---|
 | Regulatory Library, Update Review | UC-02 | crawler API (UC-2-Regulatory-Compliance-Library, `apis/pipeline_api.py`) | `/crawlerapi` |
-| Compliance Analysis | UC-15 | the same crawler API, its analysis endpoints | `/crawlerapi` |
+| Compliance Analysis | UC-15 | UC-15 service (separate, port 8015; not built yet, `docs/12-uc15-module.md`) | `/uc15api` |
 | Policy and Procedure | UC-108 | policy API (UC-108_policy-module_backend, `api/app.py`) | `/policyapi` |
 
 Nothing in it calls System X2. Login, users, roles and the menu belong to this app

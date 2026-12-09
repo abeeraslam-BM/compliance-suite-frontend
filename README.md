@@ -13,7 +13,8 @@ State on 2026-12-03: UC-02 complete, UC-108 ported, administration built, UC-15 
 2. `docs/11-run-locally.md`: all three services on one machine.
 3. `docs/01-strip-platform.md` to `docs/10-admin.md`: how the application was built, one step per
    file. Each says what changed, where, why, and how to check it.
-4. `handoff/standalone-plan.md` (scope and phases) and `handoff/gateway-integration-plan.md`
+4. `docs/12-uc15-module.md`: the steps for adding the UC-15 module the same way.
+5. `handoff/standalone-plan.md` (scope and phases) and `handoff/gateway-integration-plan.md`
    (permissions and the gateway).
 
 ## Run locally
@@ -51,7 +52,7 @@ account with both roles sees everything.
 | Regulatory Update Review | Regulatory Update Queue, Review | `/regulatory/updates`, `/regulatory/updates/:runId/changes/:changeId` | crawler API |
 | Regulatory Update Review | Regulator Monitoring | `/regulatory/monitoring` | crawler API |
 | Regulatory Update Review | Sync Configuration | `/regulatory/sync` | crawler API |
-| Compliance Analysis | Analysis Queue, Requirement Register, Activity Register | `/analysis/...` | placeholders until UC-15 is connected |
+| Compliance Analysis | Analysis Queue, Requirement Register, Activity Register | `/analysis/...` | placeholders; `docs/12-uc15-module.md` says how to build the module |
 | Policy and Procedure | Policy Home, Policies and Procedures, Upload, Document, Compliance Checks, Ask the Library, Policy Configuration | `/policy/...` | policy API (ported from the UC-108 front end, `docs/09`) |
 | Administration | Users and Roles | `/admin/users` | identity service (`docs/10`) |
 | Administration | Application Settings | `/admin/settings` | none: a map of where settings live |
