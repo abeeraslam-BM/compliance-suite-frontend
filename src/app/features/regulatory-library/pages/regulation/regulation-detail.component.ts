@@ -5,7 +5,6 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { TabsModule } from 'primeng/tabs';
-import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
 import { TooltipModule } from 'primeng/tooltip';
 import { DialogModule } from 'primeng/dialog';
@@ -19,10 +18,11 @@ import { catchError } from 'rxjs/operators';
 import { AnalyseButtonComponent } from '@/features/analysis/components/analyse-button/analyse-button.component';
 import { RegulationAnalysesComponent } from '@/features/analysis/components/regulation-analyses/regulation-analyses.component';
 import { DocumentViewerComponent } from '../../components/document-viewer/document-viewer.component';
+import { VersionHistoryComponent } from '../../components/version-history/version-history.component';
 import { ActiveVersionResponse, RegulationDetail, RegulationVersion, UpdateRegulationBody } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { acronymOf, apiErrorText, fmtDate, fmtDateTime, fmtNumber, toIsoDate } from '../../utils/display';
-import { DiffResult, diffLines } from '../../utils/text-diff';
+import { versionNumber } from '../../utils/versions';
 
 /** The fields the Edit dialog can change, in the API's own names. */
 type EditKey = 'title' | 'category' | 'reference_no' | 'department' | 'published_date' | 'year' | 'document_url' | 'source_page_url' | 'status';
@@ -31,10 +31,11 @@ type EditSnapshot = Record<EditKey, string | number | null>;
 
 /**
  * One regulation record (GET /regulation/{id}): its fields and folder placement, the stored
- * document in the isolated viewer, and the version history (GET /regulation/{id}/versions and
- * /versions/active) with a side-by-side comparison of any two versions. The Edit dialog sends
- * only the changed fields to PUT /regulations/{id}; the per-row buttons in the Versions tab call
- * PATCH /regulation/{id}/versions/{version}/status.
+ * document in the isolated viewer, and in the Versions tab the one place for versions
+ * (VersionHistoryComponent: the version cards and the chosen version compared with another, changes
+ * marked in the text; GET /regulation/{id}/versions and /versions/active). Versions are numbered
+ * 1..N for people (utils/versions.ts). The Edit dialog sends only the changed fields to
+ * PUT /regulations/{id}; Make this the active version calls PATCH /regulation/{id}/versions/{version}/status.
  */
 @Component({
     selector: 'app-regulation-detail',
@@ -47,7 +48,6 @@ type EditSnapshot = Record<EditKey, string | number | null>;
         ButtonModule,
         TagModule,
         TabsModule,
-        TableModule,
         SelectModule,
         TooltipModule,
         DialogModule,
@@ -56,6 +56,7 @@ type EditSnapshot = Record<EditKey, string | number | null>;
         DatePickerModule,
         ConfirmDialogModule,
         DocumentViewerComponent,
+        VersionHistoryComponent,
         AnalyseButtonComponent,
         RegulationAnalysesComponent
     ],
@@ -76,7 +77,6 @@ export class RegulationDetailComponent implements OnInit {
     readonly versions = signal<RegulationVersion[]>([]);
     readonly versionsNote = signal<string | null>(null);
     readonly loadingVersions = signal(false);
-    readonly viewedVersion = signal<RegulationVersion | null>(null);
 
     /** GET /regulation/{id}/versions/active: null when nothing is marked active (or the call failed). */
     readonly activeVersion = signal<ActiveVersionResponse['active_version']>(null);
@@ -85,14 +85,6 @@ export class RegulationDetailComponent implements OnInit {
     readonly settingVersion = signal<number | null>(null);
 
     /** Comparison: newer on the right, older on the left. */
-    readonly compareFrom = signal<RegulationVersion | null>(null);
-    readonly compareTo = signal<RegulationVersion | null>(null);
-    readonly diff = computed<DiffResult | null>(() => {
-        const a = this.compareFrom();
-        const b = this.compareTo();
-        if (!a || !b || a.version_id === b.version_id) return null;
-        return diffLines(a.content_text, b.content_text);
-    });
 
     // ── edit dialog ────────────────────────────────────────────────────
     readonly statusOptions = ['active', 'inactive'];
@@ -168,19 +160,10 @@ export class RegulationDetailComponent implements OnInit {
                 this.versionsNote.set(r.note);
                 this.activeVersion.set(active?.active_version ?? null);
                 this.hasVersioning.set(active?.has_versioning ?? false);
-                if (r.versions.length >= 2) {
-                    this.compareTo.set(r.versions[0]);
-                    this.compareFrom.set(r.versions[1]);
-                }
                 this.loadingVersions.set(false);
             },
             error: () => this.loadingVersions.set(false)
         });
-    }
-
-    versionLabel(v: RegulationVersion | null): string {
-        if (!v) return '';
-        return `#${v.version_id} · ${fmtDateTime(v.created_at)}${v.status ? ' · ' + v.status : ''}`;
     }
 
     // ── versions: set active / inactive ────────────────────────────────
@@ -192,10 +175,11 @@ export class RegulationDetailComponent implements OnInit {
 
     confirmVersionStatus(v: RegulationVersion): void {
         const next: 'active' | 'inactive' = this.isActive(v) ? 'inactive' : 'active';
-        const note = next === 'active' ? ' The API marks this row only; a version that is already active stays active until it is set inactive.' : '';
+        const note = next === 'active' ? ' Only this version changes; one already marked active stays so until it is set inactive.' : '';
+        const n = versionNumber(this.versions(), v.version_id);
         this.confirm.confirm({
             header: next === 'active' ? 'Set version active' : 'Set version inactive',
-            message: `Version #${v.version_id}, stored ${fmtDateTime(v.created_at)}, will be marked ${next}.${note}`,
+            message: `Version ${n}, stored ${fmtDateTime(v.created_at)}, will be marked ${next}.${note}`,
             icon: 'pi pi-question-circle',
             acceptLabel: next === 'active' ? 'Set active' : 'Set inactive',
             rejectLabel: 'Cancel',
@@ -211,7 +195,7 @@ export class RegulationDetailComponent implements OnInit {
         this.api.setVersionStatus(id, v.version_id, status).subscribe({
             next: (r) => {
                 this.settingVersion.set(null);
-                this.toast.add({ severity: 'success', summary: `Version ${r.status}`, detail: `Version #${r.version_id} is now ${r.status}.` });
+                this.toast.add({ severity: 'success', summary: `Version ${r.status}`, detail: `Version ${versionNumber(this.versions(), r.version_id)} is now ${r.status}.` });
                 this.loadVersions(id);
             },
             error: (err) => {

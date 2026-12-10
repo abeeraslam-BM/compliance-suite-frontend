@@ -8,9 +8,10 @@ import { AuthService } from '@/core/services/auth.service';
  * not-found page, which does not confirm the page exists. A route without `permission` is open to
  * every signed-in user. Convenience only: the gateway checks the same code on every call.
  */
-export const permissionGuard: CanActivateChildFn = (childRoute) => {
+export const permissionGuard: CanActivateChildFn = async (childRoute) => {
     const auth = inject(AuthService);
     const router = inject(Router);
     const permission = childRoute.data['permission'] as string | undefined;
+    await auth.whenRestored();
     return auth.hasPermission(permission) ? true : router.parseUrl('/notfound');
 };

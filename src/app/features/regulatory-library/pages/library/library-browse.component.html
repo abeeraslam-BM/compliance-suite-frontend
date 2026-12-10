@@ -121,7 +121,7 @@
                                 <span *ngIf="record() as reg" class="font-mono text-xs text-surface-500">{{ reg.reference_no || reg.ref_key || 'No reference' }}</span>
                                 <p-tag *ngIf="record()?.status as st" [value]="st" [severity]="st === 'active' ? 'success' : 'secondary'" styleClass="text-[10px]" />
                                 <p-tag *ngIf="record()" [value]="isCrawled(record()) ? 'Synced' : 'Added by hand'" [icon]="isCrawled(record()) ? 'pi pi-cloud-download' : 'pi pi-pencil'" severity="contrast" styleClass="text-[10px]" />
-                                <span *ngIf="versions().length" class="text-xs text-surface-500 ml-1">Version {{ versions().length }}</span>
+                                <span *ngIf="versions().length > 1" class="text-xs text-surface-500 ml-1">{{ versions().length }} versions</span>
                             </div>
                             <h2 class="text-xl font-semibold m-0">{{ record()?.title ?? doc.title }}</h2>
                         </div>
@@ -163,47 +163,7 @@
                                     <div *ngIf="loadingVersions()" class="text-surface-400 text-sm py-6 text-center"><i class="pi pi-spin pi-spinner mr-2"></i>Loading versions</div>
                                     <div *ngIf="!loadingVersions() && !versions().length" class="text-surface-400 text-sm py-6 text-center">No stored versions for this record.</div>
                                     <ng-container *ngIf="!loadingVersions() && versions().length">
-                                        <div class="text-xs uppercase tracking-wide text-surface-500 mb-2">Versions</div>
-                                        <ol class="m-0 p-0 list-none">
-                                            <li *ngFor="let v of versions(); let i = index" class="flex flex-wrap items-center gap-3 py-2 border-b border-surface-100 dark:border-surface-700 text-sm">
-                                                <i class="pi" [ngClass]="i === 0 ? 'pi-circle-fill text-primary' : 'pi-circle text-surface-400'"></i>
-                                                <span class="font-medium">Version {{ versions().length - i }}</span>
-                                                <p-tag *ngIf="i === 0" value="Current" severity="contrast" styleClass="text-[10px]" />
-                                                <p-tag *ngIf="v.status" [value]="v.status" [severity]="v.status === 'active' ? 'success' : 'secondary'" styleClass="text-[10px]" />
-                                                <span class="text-surface-500 text-xs">
-                                                    Stored {{ fmtDateTime(v.created_at) }}
-                                                    <ng-container *ngIf="v.updated_date"> · regulator date {{ fmtDate(v.updated_date) }}</ng-container>
-                                                    <ng-container *ngIf="v.change_summary"> · {{ v.change_summary }}</ng-container>
-                                                    · {{ fmtNumber(v.content_text_length) }} chars
-                                                </span>
-                                            </li>
-                                        </ol>
-                                        <div *ngIf="versionDiff() as d" class="mt-5">
-                                            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                                                <div class="text-xs uppercase tracking-wide text-surface-500">Current version against the previous one</div>
-                                                <span class="text-xs text-surface-500">
-                                                    <span class="text-green-600">+{{ d.added }}</span> / <span class="text-red-600">-{{ d.removed }}</span> lines
-                                                    <span *ngIf="d.truncated"> (too long for a line comparison; both shown whole)</span>
-                                                </span>
-                                            </div>
-                                            <div *ngIf="d.added || d.removed; else noTextChange" class="rounded-lg border border-surface-200 dark:border-surface-700 overflow-auto font-mono text-xs" style="max-height: 420px">
-                                                <div
-                                                    *ngFor="let line of d.lines"
-                                                    class="px-3 py-0.5 whitespace-pre-wrap"
-                                                    [ngClass]="{ 'bg-green-50 text-green-800': line.kind === 'added', 'bg-red-50 text-red-800 line-through': line.kind === 'removed' }"
-                                                >
-                                                    <span class="inline-block w-4 text-surface-400 select-none">{{ line.kind === 'added' ? '+' : line.kind === 'removed' ? '-' : ' ' }}</span
-                                                    >{{ line.text }}
-                                                </div>
-                                            </div>
-                                            <ng-template #noTextChange>
-                                                <div class="text-sm text-surface-500">The stored text of the two newest versions is the same, or no text is stored for them (a PDF, for instance).</div>
-                                            </ng-template>
-                                        </div>
-                                        <div class="mt-4 text-xs text-surface-500">
-                                            To compare any two versions or set one active, use
-                                            <a *ngIf="record() as reg" [routerLink]="['/regulatory/library', reg.id]" class="text-primary">Open record</a>.
-                                        </div>
+                                        <app-version-history [versions]="versions()" [recordLink]="['/regulatory/library', reg.id]" />
                                     </ng-container>
                                 </p-tabpanel>
                             </p-tabpanels>

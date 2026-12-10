@@ -25,11 +25,11 @@ behind the gateway later. Replaces `docs/02-local-login.md`.
 | File | Role |
 |---|---|
 | `src/app/core/models/app-user.model.ts` | `UserSession` is the profile; `PERMISSIONS` lists the codes the app tests |
-| `src/app/core/services/auth.service.ts` | `login`, `restore` (on app start), `refresh` (one shared call), `reloadProfile`, `logout`, `hasPermission`; the profile as a signal |
-| `src/app.config.ts` | `provideAppInitializer` calls `restore()` before the first navigation, so a refresh keeps the user signed in; interceptors `[globalinterceptor, session]` |
+| `src/app/core/services/auth.service.ts` | `login`, `restore` (on app start, once), `whenRestored` (the guards wait on it), `refresh` (one shared call), `reloadProfile`, `logout`, `hasPermission`; the profile as a signal |
+| `src/app.config.ts` | `provideAppInitializer` calls `restore()` on start, so a refresh keeps the user signed in. The first navigation runs at the same time (`withEnabledBlockingInitialNavigation` is itself an initializer), so every guard awaits `whenRestored()` before reading the profile; interceptors `[globalinterceptor, session]` |
 | `src/app/core/interceptors/session.interceptor.ts` | `401`: one shared refresh, then the call again once; refresh failed: forget the profile, go to `/login?returnUrl=…`. `403`: one message and the profile fetched again |
 | `src/app/core/interceptors/globalinterceptor.interceptor.ts` | no toast for `/auth/...` calls or for `401` / `403` |
-| `src/app/core/guards/auth.guard.ts` | not signed in: `/login` with the requested URL as `returnUrl` |
+| `src/app/core/guards/auth.guard.ts` | after `whenRestored()`: not signed in sends to `/login` with the requested URL as `returnUrl` |
 | `src/app/core/guards/permission.guard.ts` | `canActivateChild` on the layout route: a route with `data.permission` the user lacks goes to not-found |
 | `src/app/core/guards/home.guard.ts`, `LoginService.homeUrl()` | the empty path goes to the first menu entry the user may open |
 | `src/app/core/config/menu.ts`, `layout/models/MenuRouteInfo.ts` | `permission` per entry instead of `roles`; `MenuService` filters with `hasPermission` |

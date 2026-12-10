@@ -28,10 +28,6 @@ export class LoginService {
         });
     }
 
-    showDashboards(): void {
-        this.router.navigateByUrl(this.homeUrl());
-    }
-
     /**
      * Where a signed-in user lands: the Compliance Library when they may open it, otherwise the
      * first menu entry they hold the permission for. An Administrator, who holds no compliance

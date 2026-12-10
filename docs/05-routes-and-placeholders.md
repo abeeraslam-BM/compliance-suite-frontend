@@ -52,8 +52,8 @@ layout of `features/regulatory-library/`.
 
 1. Signed in as `admin`, click every sidebar entry: each opens a page, the breadcrumb shows the
    group and the entry, no console errors.
-2. The topbar Settings entry opens the User Settings placeholder; the Dashboards button goes to
-   the Compliance Library.
+2. The topbar Settings entry opens the User Settings placeholder. (The Dashboards and Upcoming
+   Deadlines buttons were removed on 2026-12-09.)
 3. `npm run build` is clean.
 
 ## Next steps (from `handoff/build-plan.md`)

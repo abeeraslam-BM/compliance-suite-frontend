@@ -11,6 +11,7 @@ import { Uc15ApiService } from '@/features/analysis/services/uc15-api.service';
 import { uc15ErrorText } from '@/features/analysis/utils/uc15-errors';
 import { Run } from '@/features/regulatory-library/models/regulatory.model';
 import { CrawlerApiService } from '@/features/regulatory-library/services/crawler-api.service';
+import { pendingByType } from '@/features/regulatory-library/utils/pending';
 import { acronymOf, alertSeverity, apiErrorText, fmtDateTime, fmtDuration, fmtNumber, runStateLabel, runStateSeverity } from '@/features/regulatory-library/utils/display';
 
 /** One country row of the "Library by country" card. */
@@ -53,7 +54,7 @@ export class OverviewComponent implements OnInit {
     readonly loadingRegulations = signal(true);
     readonly regulationsError = signal<string | null>(null);
 
-    // metrics(): changes still pending review
+    // changes still pending review: summed from the runs' own counts (GET /metrics is admin-only through the gateway)
     readonly pendingTotal = signal<number | null>(null);
     readonly loadingMetrics = signal(true);
     readonly metricsError = signal<string | null>(null);
@@ -64,7 +65,7 @@ export class OverviewComponent implements OnInit {
     readonly loadingReview = signal(false);
     readonly reviewError = signal<string | null>(null);
 
-    // runs({limit: 6}): the recent activity timeline
+    // runs({limit: 100}): the pending counts over every listed run; the newest 6 make the activity timeline
     readonly runs = signal<Run[]>([]);
     readonly loadingRuns = signal(true);
     readonly runsError = signal<string | null>(null);
@@ -104,7 +105,6 @@ export class OverviewComponent implements OnInit {
     /** Reloads every card; each request fails on its own and leaves the others in place. */
     refresh(): void {
         this.loadRegulations();
-        this.loadMetrics();
         this.loadRuns();
         this.loadReview();
     }
@@ -156,33 +156,30 @@ export class OverviewComponent implements OnInit {
         });
     }
 
-    private loadMetrics(): void {
-        this.loadingMetrics.set(true);
-        this.metricsError.set(null);
-        this.api.metrics().subscribe({
-            next: (m) => {
-                const p = m.pending_review ?? {};
-                this.pendingTotal.set(Object.values(p).reduce((s, n) => s + (n ?? 0), 0));
-                this.loadingMetrics.set(false);
-            },
-            error: (err) => {
-                this.metricsError.set(apiErrorText(err));
-                this.loadingMetrics.set(false);
-            }
-        });
-    }
-
+    /**
+     * One `GET /runs` serves two cards: the newest six runs are the activity timeline, and the
+     * pending counts every run carries are summed for "updates to review" (the same figures as the
+     * crawler's `GET /metrics`, which the suite gateway allows only with SUITE.HEALTH:VIEW).
+     */
     private loadRuns(): void {
         this.loadingRuns.set(true);
+        this.loadingMetrics.set(true);
         this.runsError.set(null);
-        this.api.runs({ limit: 6 }).subscribe({
+        this.metricsError.set(null);
+        this.api.runs({ limit: 100 }).subscribe({
             next: (r) => {
-                this.runs.set(r.runs ?? []);
+                const runs = r.runs ?? [];
+                this.runs.set(runs.slice(0, 6));
+                const p = pendingByType(runs);
+                this.pendingTotal.set(p.new + p.modified + p.deleted);
                 this.loadingRuns.set(false);
+                this.loadingMetrics.set(false);
             },
             error: (err) => {
                 this.runsError.set(apiErrorText(err));
+                this.metricsError.set(apiErrorText(err));
                 this.loadingRuns.set(false);
+                this.loadingMetrics.set(false);
             }
         });
     }

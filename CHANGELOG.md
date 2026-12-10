@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.6.1 (2026-12-09)
+
+- The UC-15 module merged into main (`feature/uc-15-integration`).
+- The dev proxy sends every prefix through the suite gateway on 8080 instead of straight to the
+  services, so development sees the gateway's permission, route and rate-limit decisions
+  (docs/04, docs/11).
+- Three fixes for the gateway's rules (docs/11 section 6): the Compliance Library landing no
+  longer makes one count call per regulator (the gateway allows 60 crawler calls a minute per
+  sign-in); the Overview and Update Queue sum pending-review counts from `GET /runs` instead of
+  the admin-only `GET /metrics`; Service Health probes the crawler through `/crawlerapi/metrics`
+  and says when the gateway has no health route for the policy API.
+- A page refresh no longer sometimes lands on the login page while signed in. The first
+  navigation ran alongside the profile restore, so a guard could read "no profile" before the
+  answer arrived; the guards now wait on `AuthService.whenRestored()`. The gateway's extra hop
+  made the race visible.
+- The Add regulation button is gone from the Compliance Rule List; the library landing and
+  Library Details keep theirs.
+- The topbar's Upcoming Deadlines (no action behind it) and Dashboards (a second way to the
+  home route) buttons are gone.
+- Versions on the regulation page and in Library Details are one interface in the Versions
+  tab, shaped after the policy module's document page: a strip of version cards (Latest, Active,
+  Earlier, lines changed against the version before); a card opens that version to read as
+  stored. One Compare versions button puts two versions side by side, older left and newer
+  right, aligned line by line: taken out in red, put in in green, modified in yellow with the
+  changed words marked; unchanged stretches folded unless Whole text is on; previous and next
+  change; earlier and later pair through the history; any pair from the column dropdowns.
+  Versions are numbered 1..N; the database id is a tooltip. The two dropdowns and the raw line
+  comparison are gone.
+- The error toast shows the backend's message. The handler assumed an RFC 7807 body and read
+  `Error undefined: undefined` from UC-2's `{"detail"}`, the 422 detail list and UC-15's
+  `{"error"}`; it now reads those shapes first, then ProblemDetails, then the HTTP status line.
+- The container's nginx allows the gateway's upload sizes: 25 MB on `/crawlerapi/`, 50 MB on
+  `/policyapi/` (the 1 MB default refused larger uploads with a 413).
+- The Compliance Rule List regulator filter sends the display name, which `GET /regulations`
+  matches; the key found nothing for eleven regulators (Central Bank of Bahrain among them). A
+  view saved with the old keys is translated when the list opens.
+- Deployment decided: the suite gateway serves the built app from its `location /`, and the
+  browser calls the four prefixes on that origin; the repository's own nginx and Dockerfile stay
+  for standalone runs (docs/11 section 8, docs/04).
+- Checked at 1280 x 720: the static side menu ends at 273 px and the page content starts at
+  286 px on Analysis Queue and the Rule List, so the overlap reported in the review did not
+  reproduce; nothing under `src/app/layout/` changed for it.
+
 ## 0.6.0 (2026-12-08)
 
 - UC-15 Compliance Analysis connected (`docs/13-uc15-module.md`), through the suite gateway as

@@ -39,9 +39,9 @@ venv\Scripts\python.exe -m uvicorn api.app:create_app --factory --host 127.0.0.1
 C:\tools\nginx\nginx.exe -p gateway -c nginx.conf
 ```
 
-`proxy.conf.json` maps `/auth` to 8090, `/crawlerapi` to 8000, `/policyapi` to 8108, and
-`/uc15api` to the suite gateway on 8080 (UC-15 refuses calls without the gateway's key, which never
-reaches the browser). When the gateway fronts everything, all four prefixes point at it.
+`proxy.conf.json` maps all four prefixes (`/auth`, `/crawlerapi`, `/policyapi`, `/uc15api`) to
+the suite gateway on 8080, which checks the sign-in cookie and the route permissions and forwards
+to the services above. So the gateway must be running for any screen to load (docs/11).
 
 Sign in with an account created in the identity service (`python -m app.cli create-user`). Roles
 in the alpha: `officer` (the compliance screens) and `admin` (users, settings and health). An

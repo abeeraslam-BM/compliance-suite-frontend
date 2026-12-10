@@ -12,11 +12,11 @@ import { catchError, switchMap } from 'rxjs/operators';
 import { RegulationAnalysesComponent } from '@/features/analysis/components/regulation-analyses/regulation-analyses.component';
 import { DocumentViewerComponent } from '../../components/document-viewer/document-viewer.component';
 import { LibraryTreeComponent } from '../../components/library-tree/library-tree.component';
+import { VersionHistoryComponent } from '../../components/version-history/version-history.component';
 import { LibraryNode, Regulation, RegulationDetail, RegulationVersion } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { LibraryTreeService } from '../../services/library-tree.service';
 import { apiErrorText, fmtDate, fmtDateTime, fmtNumber } from '../../utils/display';
-import { DiffResult, diffLines } from '../../utils/text-diff';
 
 const PAGE_SIZE = 15;
 
@@ -29,7 +29,7 @@ const PAGE_SIZE = 15;
 @Component({
     selector: 'app-library-browse',
     standalone: true,
-    imports: [CommonModule, RouterModule, ButtonModule, TableModule, TagModule, TabsModule, TooltipModule, DocumentViewerComponent, LibraryTreeComponent, RegulationAnalysesComponent],
+    imports: [CommonModule, RouterModule, ButtonModule, TableModule, TagModule, TabsModule, TooltipModule, DocumentViewerComponent, LibraryTreeComponent, VersionHistoryComponent, RegulationAnalysesComponent],
     templateUrl: './library-browse.component.html'
 })
 export class LibraryBrowseComponent implements OnInit {
@@ -56,11 +56,6 @@ export class LibraryBrowseComponent implements OnInit {
     /** Stored versions of the opened record, newest first (`GET /regulation/{id}/versions`). */
     readonly versions = signal<RegulationVersion[]>([]);
     readonly loadingVersions = signal(false);
-    /** Newest version against the one before it, when there are two or more. */
-    readonly versionDiff = computed<DiffResult | null>(() => {
-        const v = this.versions();
-        return v.length >= 2 ? diffLines(v[1].content_text, v[0].content_text) : null;
-    });
     readonly docIndex = computed(() => {
         const doc = this.selectedDoc();
         return doc ? this.documents().findIndex((d) => d.id === doc.id) : -1;

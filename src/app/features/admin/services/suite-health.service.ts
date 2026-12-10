@@ -34,20 +34,22 @@ function text(body: Record<string, unknown> | null, key: string): string | null 
 }
 
 /**
- * Health probes of the three services behind the proxy, one GET each, measured client-side:
- *  - identity service:   GET /auth/health        -> { status: "ok", service: "identity", version }
- *  - crawler API (UC-2): GET /crawlerapi/health  -> { success, status: healthy|unhealthy, database, error?, timestamp }
- *  - policy API (UC-108): GET /policyapi/health  -> 200 { status: "ok" } or 503 { status: "down", database: "unreachable" }
+ * Health probes of the three services behind the suite gateway, one GET each, measured client-side:
+ *  - identity service:   GET /auth/health         -> { status: "ok", service: "identity", version }
+ *  - crawler API (UC-2): GET /crawlerapi/metrics  -> { generated_at, api, jobs, pending_review, database }
+ *                        (the crawler's own /health is not a gateway route; /metrics is, with SUITE.HEALTH:VIEW)
+ *  - policy API (UC-108): GET /policyapi/health   -> 200 { status: "ok" } or 503 { status: "down", database: "unreachable" }
+ *                        (not a gateway route yet, so the gateway answers 404; the card says so, docs/11 section 6)
  *
  * The probes go through a plain HttpClient built on HttpBackend, so they skip the app's
  * interceptors: a service that is down must show as a grey tag on the card, not as an error
- * toast on every refresh. The health routes need no sign-in, so nothing is lost by skipping the
- * session interceptor either. Every method completes with a ServiceHealth; none of them errors.
+ * toast on every refresh. The browser still sends the sign-in cookie, which is all the gateway
+ * needs. Every method completes with a ServiceHealth; none of them errors.
  */
 @Injectable({ providedIn: 'root' })
 export class SuiteHealthService {
     readonly identityPath = '/auth/health';
-    readonly crawlerPath = '/crawlerapi/health';
+    readonly crawlerPath = '/crawlerapi/metrics';
     readonly policyPath = '/policyapi/health';
 
     private http = new HttpClient(inject(HttpBackend));
@@ -64,19 +66,19 @@ export class SuiteHealthService {
         });
     }
 
-    /** GET /crawlerapi/health (the crawler's own GET /health) */
+    /** GET /crawlerapi/metrics: the crawler answered from its database (the route the gateway offers an administrator) */
     crawlerHealth(): Observable<ServiceHealth> {
         return this.probe(this.crawlerPath, (body) => {
             if (!body) return { status: 'degraded', detail: 'Answered, but not with the expected JSON.' };
-            const database = text(body, 'database') ?? 'unknown';
-            const error = text(body, 'error');
-            const detail = `database ${database}${error ? ': ' + error : ''}`;
-            const healthy = body['success'] === true && body['status'] === 'healthy';
-            return { status: healthy ? 'healthy' : 'degraded', detail };
+            const generated = text(body, 'generated_at');
+            if (!generated) return { status: 'degraded', detail: 'Answered, but without its metrics.' };
+            const db = asRecord(body['database']);
+            const tables = db ? Object.keys(db).length : 0;
+            return { status: 'healthy', detail: `metrics answered${tables ? ` · ${tables} database tables counted` : ''}` };
         });
     }
 
-    /** GET /policyapi/health (the policy API's own GET /health) */
+    /** GET /policyapi/health (the policy API's own GET /health); 404 means the gateway has no route for it yet */
     policyHealth(): Observable<ServiceHealth> {
         return this.probe(this.policyPath, (body) => {
             if (!body) return { status: 'degraded', detail: 'Answered, but not with the expected JSON.' };
@@ -84,7 +86,7 @@ export class SuiteHealthService {
             const database = text(body, 'database');
             const detail = `status ${status}${database ? ', database ' + database : ''}`;
             return { status: status === 'ok' ? 'healthy' : 'degraded', detail };
-        });
+        }).pipe(map((h) => (h.httpStatus === 404 ? { ...h, status: 'degraded' as const, detail: 'The gateway lists no health route for the policy API; raised with the gateway owner.' } : h)));
     }
 
     private probe(path: string, interpret: Interpret): Observable<ServiceHealth> {

@@ -136,13 +136,20 @@ export class RuleListComponent implements OnInit {
 
     ngOnInit(): void {
         this.api.rootCategories().subscribe((r) => this.countries.set(r.data.map((c) => ({ label: c.title, value: c.title }))));
-        this.api.regulators().subscribe((r) =>
-            this.regulators.set(
-                Object.entries(r.regulators)
-                    .map(([key, e]: [string, RegulatorEntry]) => ({ label: e.display, value: key }))
-                    .sort((a, b) => a.label.localeCompare(b.label))
-            )
-        );
+        this.api.regulators().subscribe((r) => {
+            // The option value is the display name, not the key: GET /regulations?regulator= matches the stored
+            // regulator name, which is the display name, and a quarter of the keys (CBB, MOE, MOIC, ...) find nothing.
+            const entries = Object.entries(r.regulators) as [string, RegulatorEntry][];
+            this.regulators.set(entries.map(([, e]) => ({ label: e.display, value: e.display })).sort((a, b) => a.label.localeCompare(b.label)));
+            // a view saved before 10 Dec 2026 holds keys; translate them so the saved filter still finds its records
+            const displayOf = new Map(entries.map(([key, e]) => [key, e.display]));
+            const translated = this.selectedRegulators.map((v) => displayOf.get(v) ?? v);
+            if (translated.some((v, i) => v !== this.selectedRegulators[i])) {
+                this.selectedRegulators = translated;
+                this.view.update((v) => ({ ...v, regulators: translated }));
+                this.fetch();
+            }
+        });
     }
 
     // ── table events ────────────────────────────────────────────────────

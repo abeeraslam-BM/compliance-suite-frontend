@@ -19,8 +19,11 @@ export interface CountryCard {
 }
 
 /**
- * Compliance Library landing: one card per country with a tile per regulator (stored total,
- * crawler mark). A tile opens the regulator in Library Details (`library/browse/:categoryId`).
+ * Compliance Library landing: one card per country (with its stored total) and a tile per regulator
+ * (crawler mark). A tile opens the regulator in Library Details (`library/browse/:categoryId`).
+ * The totals come from one `GET /regulations?limit=1`; there is no call per regulator, because the
+ * suite gateway allows a sign-in 60 crawler calls a minute and 44 regulators would use them up
+ * before Library Details could load (docs/11 section 6).
  */
 @Component({
     selector: 'app-library',
@@ -36,8 +39,6 @@ export class LibraryComponent implements OnInit {
     readonly countries = signal<CountryCard[]>([]);
     readonly loadingRoots = signal(true);
     readonly loadError = signal<string | null>(null);
-    /** Stored total per regulator folder id ("C<id>"), filled as the answers arrive. */
-    readonly regulatorTotals = signal<Record<string, number>>({});
     /** Display names (lower-cased) of the regulators the crawler keeps up to date. */
     readonly crawled = signal<Set<string>>(new Set());
 
@@ -51,7 +52,6 @@ export class LibraryComponent implements OnInit {
     loadRoots(refresh = false): void {
         if (refresh) {
             this.tree.clear();
-            this.regulatorTotals.set({});
             this.countries.set([]);
         }
         this.loadingRoots.set(true);
@@ -67,7 +67,7 @@ export class LibraryComponent implements OnInit {
                     const cards: CountryCard[] = roots.map((node, i) => ({ node, regulators: childLists[i].filter((c) => c.kind === 'folder' && !c.leaf), total: null }));
                     this.countries.set(cards);
                     this.loadingRoots.set(false);
-                    this.loadTotals(cards);
+                    this.loadTotals();
                 });
             },
             error: (err) => {
@@ -81,8 +81,8 @@ export class LibraryComponent implements OnInit {
         });
     }
 
-    /** Country totals in one call; each regulator's total in a call of its own (full-name filter). */
-    private loadTotals(cards: CountryCard[]): void {
+    /** Country totals in one call (the response groups the library by country). */
+    private loadTotals(): void {
         this.api
             .regulations({ limit: 1 })
             .pipe(map((r) => Object.fromEntries(Object.entries(r.data).map(([country, g]) => [country, g.total]))))
@@ -90,24 +90,10 @@ export class LibraryComponent implements OnInit {
                 next: (byCountry) => this.countries.update((list) => list.map((c) => ({ ...c, total: byCountry[c.node.title] ?? 0 }))),
                 error: () => undefined
             });
-        for (const card of cards) {
-            for (const reg of card.regulators) {
-                if (this.regulatorTotals()[reg.id] != null) continue;
-                this.api.regulations({ regulators: [reg.title], limit: 1 }).subscribe({
-                    next: (r) => this.regulatorTotals.update((t) => ({ ...t, [reg.id]: r.pagination.total })),
-                    error: () => undefined
-                });
-            }
-        }
     }
 
     isCrawled(node: LibraryNode): boolean {
         return this.crawled().has(node.title.toLowerCase());
-    }
-
-    regulatorTotal(node: LibraryNode): string {
-        const n = this.regulatorTotals()[node.id];
-        return n == null ? 'counting' : this.plural(n, 'regulation');
     }
 
     plural(n: number, word: string): string {

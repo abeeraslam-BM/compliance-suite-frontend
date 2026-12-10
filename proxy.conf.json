@@ -1,16 +1,13 @@
 {
     "/auth": {
-        "target": "http://127.0.0.1:8090",
+        "target": "http://localhost:8080",
         "secure": false,
         "changeOrigin": true
     },
     "/crawlerapi": {
-        "target": "http://localhost:8000",
+        "target": "http://localhost:8080",
         "secure": false,
-        "changeOrigin": true,
-        "pathRewrite": {
-            "^/crawlerapi": ""
-        }
+        "changeOrigin": true
     },
     "/uc15api": {
         "target": "http://localhost:8080",
@@ -18,11 +15,8 @@
         "changeOrigin": true
     },
     "/policyapi": {
-        "target": "http://localhost:8108",
+        "target": "http://localhost:8080",
         "secure": false,
-        "changeOrigin": true,
-        "pathRewrite": {
-            "^/policyapi": ""
-        }
+        "changeOrigin": true
     }
 }

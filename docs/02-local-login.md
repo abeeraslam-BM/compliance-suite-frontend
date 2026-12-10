@@ -21,7 +21,7 @@ every fresh load. Locally all of that was answered by a mock interceptor.
 | `public/config/users.json` | the user list: user id, name, email, department, roles, SHA-256 hash of the password |
 | `src/app/core/models/app-user.model.ts` | the role names (`ROLES`), the user row (`AppUser`), the session (`UserSession`) |
 | `src/app/core/services/local-auth.service.ts` | loads the user list once, checks id and password, keeps the session in `sessionStorage` under `app.session.v1`, exposes `session`, `isAuthenticated`, `roles`, `hasAnyRole()` |
-| `src/app/core/services/login.service.ts` | `logout()` (clears the session, goes to `/auth/login`) and `showDashboards()` (goes to the home route); same name and members as before, so the topbar and the idle service are unchanged |
+| `src/app/core/services/login.service.ts` | `logout()` (clears the session, goes to `/auth/login`) and `homeUrl()`; `showDashboards()` went with the topbar's Dashboards button on 2026-12-09 |
 | `src/app/core/services/current-user.service.ts` | the session as the topbar shows it (`profile`, `initials`); same name and members as before |
 | `src/app/core/guards/auth.guard.ts` | session present, else `/auth/login` |
 | `src/app/core/guards/guest.guard.ts` | on the login page with a session, go to the home route |

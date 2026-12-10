@@ -57,14 +57,6 @@ import { MenuService } from '../service/app.menu.service';
                 </li>
                 -->
 
-                <li class="profile-item topbar-item">
-                    <button pButton pRipple type="button" label="Upcoming Deadlines" icon="pi pi-calendar-clock" class="text-surface-500 dark:text-surface-400 flex-shrink-0" severity="secondary" text rounded></button>
-                </li>
-
-                <li class="profile-item topbar-item">
-                    <button pButton pRipple type="button" label="Dashboards" icon="pi pi-chart-bar" class="relative text-surface-500 dark:text-surface-400 flex-shrink-0" severity="secondary" text rounded (click)="showDashboards()"></button>
-                </li>
-
                 <!-- <li class="profile-item topbar-item">
                     <a pStyleClass="@next" enterFromClass="!hidden" enterActiveClass="animate-scalein" leaveToClass="!hidden" leaveActiveClass="animate-fadeout" [hideOnOutsideClick]="true" class="cursor-pointer">
                           <button pButton pRipple type="button" label="Quick Add" icon="pi pi-plus" class="relative text-surface-500 dark:text-surface-400 flex-shrink-0" severity="secondary" text rounded  ></button>
@@ -281,9 +273,6 @@ export class AppTopbar {
     }
     logout() {
         this.loginService.logout();
-    }
-    showDashboards() {
-        this.loginService.showDashboards();
     }
     navigatetomenu(key: string, path?: string | null) {
         const effectivePath = path?.toString().trim();

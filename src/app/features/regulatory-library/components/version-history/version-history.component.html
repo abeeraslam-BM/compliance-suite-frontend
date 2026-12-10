@@ -1,0 +1,145 @@
+@if (versions().length) {
+    <!-- the versions: a card each, oldest to newest; a click opens that version to read -->
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="text-xs uppercase tracking-wide text-surface-500">Versions</div>
+        @if (versions().length > 1 && !comparing()) {
+            <p-button label="Compare versions" icon="pi pi-arrows-h" size="small" (onClick)="startCompare()" />
+        }
+    </div>
+    <div class="flex flex-wrap gap-2 mb-4">
+        @for (v of oldestFirst(); track v.version_id) {
+            @let state = cardState(v);
+            <button
+                type="button"
+                class="text-left px-3 py-2 rounded-lg border bg-transparent cursor-pointer min-w-44"
+                [ngClass]="state === 'reading' || state === 'newer' ? 'border-primary border-2' : state === 'older' ? 'border-dashed border-primary' : 'border-surface-200 dark:border-surface-700 hover:border-primary'"
+                [attr.aria-current]="state === 'reading' ? 'true' : null"
+                [pTooltip]="idTip(v)"
+                tooltipPosition="bottom"
+                (click)="select(v)"
+            >
+                <div class="text-xs text-surface-500">Version {{ numberOf(v) }} · {{ fmtMonthYear(v.created_at) }}</div>
+                <div class="text-sm font-semibold" [ngClass]="isActive(v) ? 'text-green-600' : isLatest(v) ? '' : 'text-surface-500'">{{ word(v) }}</div>
+                <div class="text-xs" [ngClass]="state ? 'text-primary' : 'text-surface-500'">
+                    {{ state === 'reading' ? 'Reading' : state === 'newer' ? 'Comparing: newer' : state === 'older' ? 'Comparing: older' : changeLine(v) }}
+                </div>
+            </button>
+        }
+    </div>
+
+    @if (comparing()) {
+        <!-- side by side: the older version on the left, the newer on the right -->
+        @if (comparison(); as c) {
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mb-2">
+                <span class="font-medium">Version {{ numberOf(older()) }} against Version {{ numberOf(newer()) }}</span>
+                <span class="text-xs text-surface-500">
+                    <span class="inline-block px-1 rounded bg-red-100 text-red-800 line-through dark:bg-red-900/40 dark:text-red-200">taken out</span>
+                    <span class="inline-block px-1 rounded bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200 ml-1">put in</span>
+                    <span class="inline-block px-1 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-200 ml-1">modified</span>
+                </span>
+                <span class="text-xs text-surface-500"
+                    ><span class="text-green-600">+{{ fmtNumber(c.added) }}</span> / <span class="text-red-600">-{{ fmtNumber(c.removed) }}</span> lines, {{ c.hunks }} {{ c.hunks === 1 ? 'change' : 'changes' }}
+                    <span *ngIf="c.truncated">(too long for a line comparison; both texts shown whole)</span></span
+                >
+                <span class="flex flex-wrap items-center gap-1 ml-auto">
+                    @if (c.hunks > 1) {
+                        <p-button icon="pi pi-chevron-up" size="small" [text]="true" severity="secondary" pTooltip="Previous change" (onClick)="step(-1)" />
+                        <span class="text-xs text-surface-500">{{ atHunk() + 1 }} of {{ c.hunks }}</span>
+                        <p-button icon="pi pi-chevron-down" size="small" [text]="true" severity="secondary" pTooltip="Next change" (onClick)="step(1)" />
+                    }
+                    <p-button [label]="changesOnly() ? 'Whole text' : 'Changes only'" size="small" severity="secondary" [outlined]="true" (onClick)="changesOnly.set(!changesOnly())" />
+                    @if (versions().length > 2) {
+                        <p-button icon="pi pi-angle-left" size="small" severity="secondary" [outlined]="true" [disabled]="!canStepPair(-1)" pTooltip="Earlier pair" (onClick)="stepPair(-1)" />
+                        <p-button icon="pi pi-angle-right" size="small" severity="secondary" [outlined]="true" [disabled]="!canStepPair(1)" pTooltip="Later pair" (onClick)="stepPair(1)" />
+                    }
+                    <p-button label="Close" icon="pi pi-times" size="small" [text]="true" severity="secondary" (onClick)="stopCompare()" />
+                </span>
+            </div>
+
+            <div class="rounded-lg border border-surface-200 dark:border-surface-700 overflow-hidden">
+                <div class="grid grid-cols-2 text-xs bg-surface-50 dark:bg-surface-800 border-b border-surface-200 dark:border-surface-700">
+                    <div class="flex items-center gap-2 px-3 py-2 border-r border-surface-200 dark:border-surface-700">
+                        <span class="text-surface-500">Older</span>
+                        <p-select [options]="versionOptions()" [ngModel]="older()?.version_id ?? null" (ngModelChange)="chooseOlder($event)" size="small" styleClass="w-56" appendTo="body" />
+                        <p-tag *ngIf="older() && isActive(older()!)" value="Active" severity="success" styleClass="text-[10px]" />
+                    </div>
+                    <div class="flex items-center gap-2 px-3 py-2">
+                        <span class="text-surface-500">Newer</span>
+                        <p-select [options]="versionOptions()" [ngModel]="newer()?.version_id ?? null" (ngModelChange)="chooseNewer($event)" size="small" styleClass="w-56" appendTo="body" />
+                        <p-tag *ngIf="newer() && isLatest(newer()!)" value="Latest" severity="contrast" styleClass="text-[10px]" />
+                        <p-tag *ngIf="newer() && isActive(newer()!)" value="Active" severity="success" styleClass="text-[10px]" />
+                    </div>
+                </div>
+                @if (!c.hunks) {
+                    <div class="text-sm text-surface-500 p-4">The stored text of these two versions is the same, or no text is stored for one of them (a file, for instance).</div>
+                } @else {
+                    <div class="overflow-auto text-sm leading-relaxed" style="max-height: 640px">
+                        @for (r of rows(); track r.index) {
+                            @if (r.folded) {
+                                <div class="px-4 py-1 text-xs text-surface-400 bg-surface-50 dark:bg-surface-800 border-y border-surface-100 dark:border-surface-700 cursor-pointer" (click)="changesOnly.set(false)">
+                                    {{ r.folded }} unchanged {{ r.folded === 1 ? 'line' : 'lines' }} (click for the whole text)
+                                </div>
+                            } @else {
+                                <div class="grid grid-cols-2" [attr.data-hunk]="r.hunk">
+                                    <div class="px-3 py-0.5 whitespace-pre-wrap min-w-0 border-r border-surface-100 dark:border-surface-700" [ngClass]="cellClass(r, 'left')">
+                                        @for (s of r.left ?? []; track $index) {
+                                            @if (s.kind === 'removed') {
+                                                <span class="rounded px-0.5 bg-red-200 text-red-900 line-through dark:bg-red-800/60 dark:text-red-100">{{ s.text }}</span>
+                                            } @else {
+                                                <span>{{ s.text }}</span>
+                                            }
+                                        }
+                                    </div>
+                                    <div class="px-3 py-0.5 whitespace-pre-wrap min-w-0" [ngClass]="cellClass(r, 'right')">
+                                        @for (s of r.right ?? []; track $index) {
+                                            @if (s.kind === 'added') {
+                                                <span class="rounded px-0.5 bg-green-200 text-green-900 dark:bg-green-800/60 dark:text-green-100">{{ s.text }}</span>
+                                            } @else {
+                                                <span>{{ s.text }}</span>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        } @else {
+            <div class="text-sm text-surface-500 py-4">Choose two different versions to compare.</div>
+        }
+    } @else {
+        @if (selected(); as sel) {
+            <!-- reading one version, as stored -->
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mb-3">
+                <div class="flex items-center gap-2">
+                    <span class="font-medium">Version {{ numberOf(sel) }}</span>
+                    <span class="text-surface-500">stored {{ fmtDateTime(sel.created_at) }}</span>
+                    <span *ngIf="sel.updated_date" class="text-surface-500">· regulator date {{ fmtDate(sel.updated_date) }}</span>
+                    <p-tag *ngIf="isLatest(sel)" value="Latest" severity="contrast" styleClass="text-[10px]" />
+                    <p-tag *ngIf="isActive(sel)" value="Active" severity="success" styleClass="text-[10px]" />
+                </div>
+                <span class="ml-auto"></span>
+                @if (canSetStatus()) {
+                    <p-button
+                        [label]="isActive(sel) ? 'Set inactive' : 'Make this the active version'"
+                        [icon]="isActive(sel) ? 'pi pi-ban' : 'pi pi-check'"
+                        size="small"
+                        [outlined]="true"
+                        [severity]="isActive(sel) ? 'secondary' : 'success'"
+                        [loading]="busyId() === sel.version_id"
+                        [disabled]="busyId() != null"
+                        (onClick)="setStatus.emit(sel)"
+                    />
+                } @else if (recordLink()) {
+                    <a [routerLink]="recordLink() ?? []" class="text-xs text-primary">Open the record to set a version active</a>
+                }
+            </div>
+            @if (sel.content_html || sel.content_text) {
+                <app-document-viewer [html]="sel.content_html" [text]="sel.content_text" [height]="620" />
+            } @else {
+                <div class="text-sm text-surface-500 py-4">No content is stored for this version (a file, for instance). The Document tab shows the stored document.</div>
+            }
+        }
+    }
+}

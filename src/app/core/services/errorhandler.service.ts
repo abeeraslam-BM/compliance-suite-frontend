@@ -16,10 +16,23 @@ export class ErrorHandlerService {
             if (error.status === 0) {
                 errorMessage = 'Unable to reach the server. Please check your internet connection or try again later.';
             } else {
-                if (error.error) {
-                    // Assume error.error is a ProblemDetails object
-                    const problemDetails: ProblemDetails = error.error;
-                    errorMessage = this.parseProblemDetails(problemDetails);
+                // The suite's backends do not send RFC 7807 ProblemDetails. UC-2 (FastAPI) and the gateway send
+                // {"detail": "..."} and, for an invalid request, {"detail": [{"loc": [...], "msg": "..."}]};
+                // UC-15 sends {"error": "...", "request_id": "..."}. Read those shapes first, then ProblemDetails
+                // (which has a title), then the HTTP status line, so a toast never reads "Error undefined: undefined".
+                const body = error.error;
+                if (typeof body?.detail === 'string') {
+                    errorMessage = body.detail;
+                } else if (Array.isArray(body?.detail)) {
+                    errorMessage =
+                        body.detail
+                            .map((d: any) => d?.msg)
+                            .filter(Boolean)
+                            .join('; ') || error.message;
+                } else if (typeof body?.error === 'string') {
+                    errorMessage = body.error;
+                } else if (body?.title) {
+                    errorMessage = this.parseProblemDetails(body as ProblemDetails);
                 } else {
                     errorMessage = error.message;
                 }

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, firstValueFrom, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { UserSession } from '@/core/models/app-user.model';
 
 /** Outcome of a sign-in attempt. */
@@ -14,6 +14,10 @@ export type LoginResult = 'ok' | 'failed' | 'tooMany' | 'unavailable';
  * stores a token. What the app keeps is the profile (`GET /auth/me/profile`) in memory: on every
  * page load `restore()` fetches it again, and a `401` means "not signed in". The guards, the menu
  * and the topbar read the profile through this service and nothing else.
+ *
+ * The first navigation runs alongside the app initialisers, not after them, so a guard can run
+ * before the profile has arrived. Every guard therefore waits on `whenRestored()` first; without
+ * that, a page refresh sometimes bounced a signed-in user to the login page.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -25,6 +29,7 @@ export class AuthService {
     readonly permissions = computed<readonly string[]>(() => this._session()?.permissions ?? []);
 
     private refresh$?: Observable<boolean>;
+    private restored?: Promise<boolean>;
 
     /**
      * `POST /auth/login`, then the profile. The identity service answers every failure (wrong
@@ -43,15 +48,23 @@ export class AuthService {
         );
     }
 
-    /** On app start: is there a live sign-in? Never fails; the app boots either way. */
-    restore(): Observable<boolean> {
-        return this.loadProfile().pipe(
-            map(() => true),
-            catchError(() => {
-                this._session.set(null);
-                return of(false);
-            })
+    /** On app start: is there a live sign-in? Never fails; the app boots either way. Asks once. */
+    restore(): Promise<boolean> {
+        this.restored ??= firstValueFrom(
+            this.loadProfile().pipe(
+                map(() => true),
+                catchError(() => {
+                    this._session.set(null);
+                    return of(false);
+                })
+            )
         );
+        return this.restored;
+    }
+
+    /** Settles once `restore()` has its answer; the guards wait on this before reading the profile. */
+    whenRestored(): Promise<void> {
+        return (this.restored ?? Promise.resolve(false)).then(() => undefined);
     }
 
     /**

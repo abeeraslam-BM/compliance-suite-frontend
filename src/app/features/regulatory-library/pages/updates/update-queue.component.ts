@@ -16,6 +16,7 @@ import { TextareaModule } from 'primeng/textarea';
 import { MessageService } from 'primeng/api';
 import { CurrentUserService } from '@/core/services/current-user.service';
 import { ChangeType, Decision, Run, RunChange } from '../../models/regulatory.model';
+import { pendingByType } from '../../utils/pending';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { CHANGE_LABEL, DECISION_LABEL, acronymOf, alertSeverity, changeSeverity, decisionSeverity, fmtDate, fmtDateTime, fmtDuration, fmtNumber, runStateLabel, runStateSeverity } from '../../utils/display';
 
@@ -171,10 +172,10 @@ export class UpdateQueueComponent implements OnInit {
     refresh(): void {
         this.loadingRuns.set(true);
         this.error.set(null);
-        this.api.metrics().subscribe({ next: (m) => this.pendingTotals.set(m.pending_review), error: () => undefined });
         this.api.runs({ limit: 100 }).subscribe({
             next: (r) => {
                 this.runs.set(r.runs);
+                this.pendingTotals.set(pendingByType(r.runs));
                 this.loadingRuns.set(false);
                 const current = this.selectedRun();
                 const keep = current ? r.runs.find((x) => x.run_id === current.run_id) : null;

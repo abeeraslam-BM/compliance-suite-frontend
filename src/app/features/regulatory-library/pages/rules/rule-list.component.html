@@ -6,7 +6,6 @@
         </div>
         <div class="flex flex-wrap gap-2">
             <p-button label="Export" icon="pi pi-download" severity="secondary" [outlined]="true" (onClick)="exportCsv()" [disabled]="!filtered().length" pTooltip="CSV of the ticked rows, or of this page as shown" tooltipPosition="bottom" />
-            <p-button label="Add regulation" icon="pi pi-plus" routerLink="/regulatory/library/new" />
             <p-button label="Library tree" icon="pi pi-sitemap" severity="secondary" [outlined]="true" routerLink="/regulatory/library" />
         </div>
     </div>

@@ -44,7 +44,6 @@
             <i class="pi pi-folder text-amber-500 text-xl flex-shrink-0"></i>
             <span class="flex-1 min-w-0">
                 <span class="block truncate text-sm font-medium text-surface-900 dark:text-surface-0">{{ r.title }}</span>
-                <span class="block text-xs text-surface-500">{{ regulatorTotal(r) }}</span>
             </span>
             <i *ngIf="isCrawled(r)" class="pi pi-cloud-download text-surface-400 flex-shrink-0" pTooltip="Kept up to date by the regulatory crawler" tooltipPosition="right"></i>
             <i *ngIf="!isCrawled(r)" class="pi pi-pencil text-surface-300 flex-shrink-0" pTooltip="No crawler for this regulator; records are added by hand" tooltipPosition="right"></i>
