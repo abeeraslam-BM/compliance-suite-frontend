@@ -1,4 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -13,7 +16,7 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { DatePickerModule } from 'primeng/datepicker';
 import { TooltipModule } from 'primeng/tooltip';
-import { Regulation, RegulatorEntry } from '../../models/regulatory.model';
+import { Regulation, RegulationsSort, RegulatorEntry } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { acronymOf, fmtDate, fmtDateTime, fmtNumber, toIsoDate } from '../../utils/display';
 
@@ -85,6 +88,16 @@ export class RuleListComponent implements OnInit {
 
     readonly countries = signal<Option[]>([]);
     readonly regulators = signal<Option[]>([]);
+    /** The regulator folder names under the chosen country (its child folders in the tree), null = every regulator. */
+    private readonly countryRegulators = signal<Set<string> | null>(null);
+    private readonly countryFolderIds = new Map<string, number>();
+    private readonly countryRegulatorCache = new Map<string, Set<string>>();
+    /** The regulator filter's options: narrowed to the chosen country, every regulator when none is chosen. */
+    readonly regulatorOptions = computed(() => {
+        const set = this.countryRegulators();
+        const all = this.regulators();
+        return set?.size ? all.filter((o) => set.has(o.value)) : all;
+    });
 
     // the filters, as plain fields for ngModel; `view` mirrors them so computeds re-run
     country: string | null = null;
@@ -100,30 +113,11 @@ export class RuleListComponent implements OnInit {
 
     private lastEvent: TableLazyLoadEvent = { first: 0, rows: DEFAULT_VIEW.pageSize };
 
-    /** The loaded page after the text search, the published-date range and the sort. */
-    readonly filtered = computed(() => {
-        const v = this.view();
-        const q = v.search.trim().toLowerCase();
-        let rows = this.rows();
-        if (q) rows = rows.filter((r) => [r.title, r.reference_no, r.ref_key, r.category_title, r.category, r.regulator].some((x) => (x ?? '').toString().toLowerCase().includes(q)));
-        if (v.publishedFrom || v.publishedTo) {
-            rows = rows.filter((r) => {
-                const d = r.published_date?.slice(0, 10);
-                return !!d && (!v.publishedFrom || d >= v.publishedFrom) && (!v.publishedTo || d <= v.publishedTo);
-            });
-        }
-        if (v.sortField) {
-            const field = v.sortField as keyof RuleRow;
-            rows = [...rows].sort((a, b) => {
-                const x = (a[field] ?? '').toString();
-                const y = (b[field] ?? '').toString();
-                return v.sortOrder * x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
-            });
-        }
-        return rows;
-    });
+    /** The page as the API returned it: search, date range and sort were applied there, across every row. */
+    readonly filtered = computed(() => this.rows());
 
-    readonly narrowed = computed(() => this.filtered().length !== this.rows().length);
+    /** Typing in the search box re-queries after a short pause, not on every key. */
+    private readonly searchInput = new Subject<string>();
 
     readonly fmtDate = fmtDate;
     readonly fmtDateTime = fmtDateTime;
@@ -132,10 +126,18 @@ export class RuleListComponent implements OnInit {
 
     constructor() {
         this.applyView(this.view());
+        this.searchInput.pipe(debounceTime(350), distinctUntilChanged(), takeUntilDestroyed()).subscribe(() => {
+            this.lastEvent = { ...this.lastEvent, first: 0 };
+            this.fetch();
+        });
     }
 
     ngOnInit(): void {
-        this.api.rootCategories().subscribe((r) => this.countries.set(r.data.map((c) => ({ label: c.title, value: c.title }))));
+        this.api.rootCategories().subscribe((r) => {
+            this.countries.set(r.data.map((c) => ({ label: c.title, value: c.title })));
+            for (const c of r.data) this.countryFolderIds.set(c.title, c.compliancecategory_id);
+            if (this.country) this.narrowRegulators(this.country);
+        });
         this.api.regulators().subscribe((r) => {
             // The option value is the display name, not the key: GET /regulations?regulator= matches the stored
             // regulator name, which is the display name, and a quarter of the keys (CBB, MOE, MOIC, ...) find nothing.
@@ -159,9 +161,44 @@ export class RuleListComponent implements OnInit {
         this.lastEvent = event;
         if (event.rows) this.pageSize = event.rows;
         const sortField = typeof event.sortField === 'string' ? event.sortField : null;
-        this.view.update((v) => ({ ...v, sortField, sortOrder: event.sortOrder === 1 ? 1 : -1, pageSize: event.rows ?? v.pageSize }));
-        // a header click only re-sorts the loaded page; the API has no sort parameter
-        if (pageChanged || !this.rows().length) this.fetch();
+        const sortOrder = event.sortOrder === 1 ? 1 : -1;
+        const sortChanged = sortField !== this.view().sortField || sortOrder !== this.view().sortOrder;
+        this.view.update((v) => ({ ...v, sortField, sortOrder, pageSize: event.rows ?? v.pageSize }));
+        // a header click re-queries: the API sorts every matching row, then pages
+        if (pageChanged || sortChanged || !this.rows().length) this.fetch();
+    }
+
+    /** Country picked or cleared: the regulator options follow it, a ticked regulator outside it is dropped. */
+    onCountryChange(): void {
+        if (!this.country) {
+            this.countryRegulators.set(null);
+            this.applyFilters();
+            return;
+        }
+        this.narrowRegulators(this.country, () => this.applyFilters());
+        this.applyFilters();
+    }
+
+    private narrowRegulators(country: string, then?: () => void): void {
+        const apply = (set: Set<string>) => {
+            this.countryRegulators.set(set);
+            if (set.size && this.selectedRegulators.some((v) => !set.has(v))) {
+                this.selectedRegulators = this.selectedRegulators.filter((v) => set.has(v));
+                then?.();
+            }
+        };
+        const cached = this.countryRegulatorCache.get(country);
+        if (cached) return apply(cached);
+        const id = this.countryFolderIds.get(country);
+        if (id == null) return;
+        this.api.childCategories(id).subscribe({
+            next: (r) => {
+                const set = new Set(r.data.map((c) => c.title));
+                this.countryRegulatorCache.set(country, set);
+                if (this.country === country) apply(set);
+            },
+            error: () => undefined
+        });
     }
 
     applyFilters(): void {
@@ -173,15 +210,24 @@ export class RuleListComponent implements OnInit {
     onSearch(value: string): void {
         this.search = value;
         this.view.update((v) => ({ ...v, search: value }));
+        this.searchInput.next(value.trim());
     }
 
     onPublishedRange(): void {
         const [from, to] = this.publishedRange ?? [];
-        this.view.update((v) => ({ ...v, publishedFrom: toIsoDate(from), publishedTo: toIsoDate(to) }));
+        const publishedFrom = toIsoDate(from);
+        const publishedTo = toIsoDate(to);
+        const changed = publishedFrom !== this.view().publishedFrom || publishedTo !== this.view().publishedTo;
+        this.view.update((v) => ({ ...v, publishedFrom, publishedTo }));
+        if (changed) {
+            this.lastEvent = { ...this.lastEvent, first: 0 };
+            this.fetch();
+        }
     }
 
     clearFilters(): void {
         this.country = null;
+        this.countryRegulators.set(null);
         this.selectedRegulators = [];
         this.search = '';
         this.publishedRange = null;
@@ -252,15 +298,29 @@ export class RuleListComponent implements OnInit {
         this.error.set(null);
         const offset = this.lastEvent.first ?? 0;
         const limit = this.lastEvent.rows ?? this.pageSize;
-        this.api.regulations({ country: this.country, regulators: this.selectedRegulators, limit, offset }).subscribe({
+        const v = this.view();
+        this.api
+            .regulations({
+                country: this.country,
+                regulators: this.selectedRegulators,
+                limit,
+                offset,
+                q: v.search,
+                publishedFrom: v.publishedFrom,
+                publishedTo: v.publishedTo,
+                sort: (v.sortField as RegulationsSort | null) ?? null,
+                order: v.sortOrder === 1 ? 'asc' : 'desc'
+            })
+            .subscribe({
             next: (r) => {
+                // the response groups by country; the API's order is kept by sorting the page the way it was asked for
                 const rows: RuleRow[] = [];
                 const totals: { country: string; total: number }[] = [];
                 for (const [country, group] of Object.entries(r.data)) {
                     totals.push({ country, total: group.total });
                     rows.push(...group.regulations.map((reg) => ({ ...reg, country })));
                 }
-                rows.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+                rows.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
                 this.rows.set(rows);
                 this.countryTotals.set(totals.sort((a, b) => b.total - a.total));
                 this.total.set(r.pagination.total);

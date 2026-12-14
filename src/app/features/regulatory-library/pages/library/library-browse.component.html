@@ -1,7 +1,7 @@
 <div class="card mb-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
-            <p-button icon="pi pi-arrow-left" [text]="true" [rounded]="true" severity="secondary" pTooltip="Back to the library" tooltipPosition="bottom" (onClick)="backToLibrary()" />
+            <p-button icon="pi pi-arrow-left" [rounded]="true" pTooltip="Back to the library" tooltipPosition="bottom" (onClick)="backToLibrary()" />
             <div class="min-w-0">
                 <h1 class="text-2xl font-semibold m-0 truncate">{{ country()?.title ?? 'Library' }}</h1>
                 <div class="flex flex-wrap items-center gap-1 text-sm text-surface-500 mt-1">
@@ -26,14 +26,14 @@
                 tooltipPosition="bottom"
                 (onClick)="showTree.set(!showTree())"
             />
-            <p-button *ngIf="canAdd" label="Add regulation" icon="pi pi-plus" severity="secondary" [outlined]="true" routerLink="/regulatory/library/new" />
+            <p-button *ngIf="canAdd" label="Add regulation" icon="pi pi-plus" routerLink="/regulatory/library/new" />
         </div>
     </div>
 </div>
 
 <div *ngIf="error()" class="card border border-red-200 bg-red-50 text-red-700 text-sm">
     <i class="pi pi-exclamation-triangle mr-2"></i>{{ error() }}
-    <a routerLink="/regulatory/library" class="ml-2 underline">Back to the library</a>
+    <p-button label="Back to the library" icon="pi pi-arrow-left" size="small" styleClass="ml-2" routerLink="/regulatory/library" />
 </div>
 
 <div *ngIf="!error()" class="grid grid-cols-12 gap-4">
@@ -131,7 +131,7 @@
                         <p-button icon="pi pi-chevron-left" severity="secondary" [outlined]="true" [disabled]="docIndex() <= 0" (onClick)="step(-1)" />
                         <p-button icon="pi pi-chevron-right" severity="secondary" [outlined]="true" [disabled]="docIndex() >= documents().length - 1" (onClick)="step(1)" />
                         <a *ngIf="record() as reg" [routerLink]="['/regulatory/library', reg.id]">
-                            <p-button label="Open record" icon="pi pi-external-link" severity="secondary" [outlined]="true" />
+                            <p-button label="Open record" icon="pi pi-external-link" />
                         </a>
                     </div>
                 </div>

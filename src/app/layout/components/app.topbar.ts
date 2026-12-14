@@ -5,10 +5,7 @@ import { CommonModule } from '@angular/common';
 import { StyleClassModule } from 'primeng/styleclass';
 import { LayoutService } from '@/layout/service/layout.service';
 import { Ripple } from 'primeng/ripple';
-import { InputText } from 'primeng/inputtext';
 import { ButtonModule } from 'primeng/button';
-import { IconField } from 'primeng/iconfield';
-import { InputIcon } from 'primeng/inputicon';
 import { FormsModule } from '@angular/forms';
 import { AppSidebar } from '@/layout/components/app.sidebar';
 import { AppBreadcrumb } from '@/layout/components/app.breadcrumb';
@@ -21,7 +18,7 @@ import { MenuService } from '../service/app.menu.service';
 @Component({
     selector: '[app-topbar]',
     standalone: true,
-    imports: [RouterModule, CommonModule, StyleClassModule, FormsModule, Ripple, InputText, ButtonModule, IconField, InputIcon, AppBreadcrumb, AppSidebar, TagModule, TooltipModule],
+    imports: [RouterModule, CommonModule, StyleClassModule, FormsModule, Ripple, ButtonModule, AppBreadcrumb, AppSidebar, TagModule, TooltipModule],
     template: `
         <div class="topbar-start">
             <button pButton pRipple #menubutton type="button" class="topbar-menubutton p-trigger" text rounded severity="secondary" (click)="onMenuButtonClick()">
@@ -37,19 +34,6 @@ import { MenuService } from '../service/app.menu.service';
         </div>
         <div class="topbar-end">
             <ul class="topbar-menu !m-0">
-                <li class="!hidden lg:!block">
-                    <div
-                        class="topbar-search"
-                        [ngClass]="{
-                            'topbar-search-active': searchBarActive()
-                        }"
-                    >
-                        <p-icon-field>
-                            <p-inputicon class="pi pi-search" />
-                            <input pInputText #searchinput type="text" name="topbarSearchInput" placeholder="Search" />
-                        </p-icon-field>
-                    </div>
-                </li>
 
                 <!-- Scan X hidden on request
                 <li class="profile-item topbar-item">
@@ -127,24 +111,6 @@ import { MenuService } from '../service/app.menu.service';
                         <li role="none" class="profile-menu-divider !m-0"></li>
 
                         <!-- Actions -->
-                        <li role="menuitem" class="!m-0">
-                            <a
-                                href="javascript:;"
-                                class="profile-menu-link"
-                                pStyleClass="@grandparent"
-                                enterFromClass="!hidden"
-                                enterActiveClass="animate-scalein"
-                                leaveToClass="!hidden"
-                                leaveActiveClass="animate-fadeout"
-                                [hideOnOutsideClick]="true"
-                                (click)="onSettingsClick()"
-                            >
-                                <i class="pi pi-fw pi-cog"></i>
-                                <span>Settings</span>
-                            </a>
-                        </li>
-
-                        <li role="none" class="profile-menu-divider !m-0"></li>
 
                         <li role="menuitem" class="!m-0">
                             <a
@@ -173,8 +139,6 @@ import { MenuService } from '../service/app.menu.service';
 })
 export class AppTopbar {
     menu: MenuItem[] = [];
-
-    @ViewChild('searchinput') searchInput!: ElementRef<HTMLElement>;
 
     @ViewChild('menubutton') menuButton!: ElementRef<HTMLElement>;
 
@@ -238,27 +202,8 @@ export class AppTopbar {
         // });
     }
 
-    searchBarActive = computed(() => this.layoutService.layoutState().searchBarActive);
-
     onMenuButtonClick() {
         this.layoutService.onMenuToggle();
-    }
-
-    activateSearch(el: HTMLElement | null = null) {
-        this.layoutService.layoutState.update((val) => ({
-            ...val,
-            searchBarActive: true
-        }));
-        setTimeout(() => {
-            this.searchInput.nativeElement?.focus();
-        }, 250);
-    }
-
-    deactivateSearch() {
-        this.layoutService.layoutState.update((val) => ({
-            ...val,
-            searchBarActive: false
-        }));
     }
 
     onConfigButtonClick() {
@@ -267,9 +212,6 @@ export class AppTopbar {
 
     onScanXClick() {
         this.router.navigate(['/scanx']);
-    }
-    onSettingsClick() {
-        this.router.navigate(['/user-settings']);
     }
     logout() {
         this.loginService.logout();

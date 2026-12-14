@@ -85,6 +85,8 @@ export interface CategoryListResponse {
 // ── regulations ─────────────────────────────────────────────────────────────
 
 export interface Regulation {
+    /** The row's place in the ordered page (GET /regulations groups the page by country, which loses the order). */
+    position?: number;
     id: number;
     ref_key: string | null;
     regulator: string;
@@ -123,6 +125,23 @@ export interface RegulationsPagination {
     has_more: boolean;
     current_page: number;
     total_pages: number;
+}
+
+/** Sort keys GET /regulations accepts; they are the rule list's sortable columns. */
+export type RegulationsSort = 'created_at' | 'published_date' | 'title' | 'regulator' | 'reference_no' | 'category_title';
+
+/** Query of GET /regulations: filters, paging, and the search / date range / sort the API applies across every row. */
+export interface RegulationsQuery {
+    country?: string | null;
+    regulators?: string[];
+    limit?: number;
+    offset?: number;
+    q?: string | null;
+    /** ISO dates (YYYY-MM-DD), inclusive. */
+    publishedFrom?: string | null;
+    publishedTo?: string | null;
+    sort?: RegulationsSort | null;
+    order?: 'asc' | 'desc';
 }
 
 export interface RegulationsResponse {
@@ -395,6 +414,8 @@ export interface SchedulerJob {
     enabled: boolean;
     trigger: string | null;
     schedule: Record<string, unknown> | null;
+    /** CHG-034: 'app' when the schedule was set from this page, 'config' when it is the crawler's shipped one. */
+    source?: 'app' | 'config';
     next_run: string | null;
     mapped_to_a_function: boolean;
     last_run: { run_id: number; state: string; finished_at: string | null; alert_level: string | null } | null;
@@ -406,6 +427,26 @@ export interface SchedulerJobsResponse {
     execution_mode: string;
     note: string;
     jobs: SchedulerJob[];
+}
+
+/** PUT /scheduler/jobs/{job} (CHG-034): set one job's schedule; weekday is mon..sun. */
+export interface ScheduleSetRequest {
+    mode: 'daily' | 'weekly' | 'off' | 'default';
+    hour?: number;
+    minute?: number;
+    weekday?: string;
+}
+
+export interface ScheduleSetResponse {
+    job: string;
+    enabled: boolean;
+    trigger: string | null;
+    schedule: Record<string, unknown> | null;
+    source: 'app' | 'config';
+    next_run: string | null;
+    config_error: string | null;
+    timezone: string;
+    note: string;
 }
 
 export interface MetricsResponse {

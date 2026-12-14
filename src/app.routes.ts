@@ -50,11 +50,6 @@ export const appRoutes: Routes = [
                 path: 'admin',
                 data: { breadcrumb: 'Administration' },
                 loadChildren: () => import('@/features/admin/admin.routes').then((m) => m.routes)
-            },
-            {
-                path: 'user-settings',
-                data: { breadcrumb: 'User Settings', placeholder: 'Theme, layout and personal preferences.' },
-                loadComponent: () => import('@/shared/components/placeholder-page/placeholder-page.component').then((m) => m.PlaceholderPageComponent)
             }
         ]
     },

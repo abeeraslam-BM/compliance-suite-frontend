@@ -57,9 +57,10 @@ under Regulatory Update Review. Routes: `library/new` sits before `library/:id`.
   name as title and empty dates. The Type in tab makes no LLM call at all. UC-02 crawls, stores
   and prepares; analysis is UC-15 and starts from its own screens.
 - **`/schedule` is not used.** It writes the legacy in-API pipeline schedule, which runs the full
-  pipeline for SBP, SECP and SAMA only. The monitor jobs run from `config/scheduler.yml`, shown
-  read-only on the Monitoring and Service Health pages; the Sync page's schedule stays a saved
-  preference, as before.
+  pipeline for SBP, SECP and SAMA only. Since 2026-12-14 the Sync page's schedule goes to the
+  crawler through `PUT /scheduler/jobs/{job}` (UC-2 CHG-034), one call per ticked regulator's
+  monitor job: daily, weekly or off; `GET /scheduler/jobs` shows the result with `source: app`.
+  Before that it was a saved preference in the browser.
 - **Health probes bypass the interceptors.** `SuiteHealthService` uses `HttpClient` over
   `HttpBackend`, so an unreachable service shows a grey "Unreachable" card instead of an error
   toast every 30 seconds under auto-refresh. The three health routes need no sign-in. Metrics and
@@ -77,9 +78,11 @@ under Regulatory Update Review. Routes: `library/new` sits before `library/:id`.
 
 ## Backend points to raise (UC-2 repository)
 
-- `GET /regulations` has no `sort`, `published_from`/`published_to` or `q` parameter; the rule
-  list sorts, date-filters and searches the loaded page only. Adding them (and a status
-  filter) would make the controls act on the whole library.
+- `GET /regulations` gains `q`, `published_from`/`published_to`, `sort` and `order` on the
+  library API's CHG-036 (branch `feature/chg-036-regulations-list-query`, 2026-12-14); the rule list sends them
+  and its search, date range and sort now act on the whole library. Until that branch is on
+  the host, the API ignores the parameters and the page shows an unfiltered page. A status
+  filter is still open.
 - `POST /regulations/add` and `POST /upload-regulation` upper-case `regulator`, while crawled rows
   keep the display name as written (`Saudi Arabian Monetary Authority (SAMA)`). A hand-added
   record is stored as `SAUDI ARABIAN MONETARY AUTHORITY (SAMA)` and may not group with the

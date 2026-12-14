@@ -1,7 +1,7 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TreeNode } from 'primeng/api';
-import { TreeModule } from 'primeng/tree';
+import { Tree, TreeModule } from 'primeng/tree';
 import { Observable, of } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { LibraryNode } from '../../models/regulatory.model';
@@ -22,7 +22,7 @@ const FOLDER_ICON = 'folder';
     standalone: true,
     imports: [CommonModule, TreeModule],
     template: `
-        <p-tree [value]="treeNodes" selectionMode="single" [(selection)]="selectedTreeNode" [lazy]="true" (onNodeExpand)="onNodeExpand($event)" (onNodeSelect)="onNodeSelect($event)" class="w-full" styleClass="border-none text-sm">
+        <p-tree [value]="treeNodes" selectionMode="single" [(selection)]="selectedTreeNode" [lazy]="true" loadingMode="icon" (onNodeExpand)="onNodeExpand($event)" (onNodeSelect)="onNodeSelect($event)" (onNodeUnselect)="onNodeSelect($event)" class="w-full" styleClass="border-none text-sm">
             <ng-template let-node pTemplate="default">
                 <div class="flex items-center gap-2 min-w-0 w-full py-0.5">
                     <i *ngIf="node.icon === DOC_ICON" class="pi pi-circle text-indigo-500 text-sm flex-shrink-0"></i>
@@ -54,6 +54,7 @@ export class LibraryTreeComponent implements OnChanges {
     @Output() nodeSelected = new EventEmitter<{ node: LibraryNode; document: boolean }>();
 
     private service = inject(LibraryTreeService);
+    @ViewChild(Tree) private tree?: Tree;
 
     /** Marker on a tree node that stands for a document (p-tree keeps `type` for template lookup). */
     readonly DOC_ICON = DOC_ICON;
@@ -72,14 +73,16 @@ export class LibraryTreeComponent implements OnChanges {
         }
     }
 
+    /** A click on the label: a folder opens or closes like its arrow (a second click on the selected node arrives as unselect; the selection is kept). */
     onNodeSelect(event: { node: TreeNode }): void {
         const node = event.node;
         if (!node.data) return;
         this.selectedTreeNode = node;
+        if (this.tree) this.tree.selection = node; // the unselect click cleared it inside p-tree; the binding alone does not put it back
         const document = node.icon === DOC_ICON;
         if (!document) {
-            node.expanded = true;
-            if (!node.children?.length) this.load(node).subscribe();
+            node.expanded = !node.expanded;
+            if (node.expanded && !node.children?.length) this.load(node).subscribe();
         }
         this.nodeSelected.emit({ node: node.data as LibraryNode, document });
     }

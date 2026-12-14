@@ -13,7 +13,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { MessageService } from 'primeng/api';
 import { Subscription, forkJoin, of, timer } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { Category, JobState, RegulatorEntry, Run, ScheduleMode, SchedulerJob, SyncSchedule } from '../../models/regulatory.model';
+import { Category, JobState, RegulatorEntry, Run, ScheduleMode, ScheduleSetRequest, SchedulerJob, SyncSchedule } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { LibraryTreeService } from '../../services/library-tree.service';
 import { SyncScopeService } from '../../services/sync-scope.service';
@@ -36,6 +36,9 @@ interface RegulatorRow {
  * Scope and schedule are kept in browser storage (SyncScopeService) because the API has no
  * endpoint for them; the schedule the API actually runs is config/scheduler.yml, shown read-only.
  */
+/** The crawler's weekday names, in the order of WEEKDAYS (index 0 = Monday). */
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
 @Component({
     selector: 'app-sync-config',
     standalone: true,
@@ -293,11 +296,44 @@ export class SyncConfigComponent implements OnInit, OnDestroy {
 
     // ── save, sync, history ─────────────────────────────────────────────
 
+    /** The schedule request for the chosen mode: Manual only = the crawler's job off; weekday index 0 = Monday. */
+    scheduleRequest(): ScheduleSetRequest {
+        const [hour, minute] = (this.schedule.time || '02:00').split(':').map((x) => Number(x));
+        if (this.schedule.mode === 'daily') return { mode: 'daily', hour, minute };
+        if (this.schedule.mode === 'weekly') return { mode: 'weekly', hour, minute, weekday: WEEKDAY_KEYS[this.schedule.weekday] ?? 'mon' };
+        return { mode: 'off' };
+    }
+
+    /** The scheduler jobs behind the ticked regulators (one regulator may have none). */
+    jobsToSchedule(): string[] {
+        return [...new Set(this.rows().filter((r) => this.isTicked(r) && r.job).map((r) => r.job as string))];
+    }
+
+    readonly savingSchedule = signal(false);
+
     save(): void {
         const saved = this.scopeStore.save({ country: this.country, regulators: [...this.ticked()], schedule: { ...this.schedule }, lastTest: this.connection() });
         this.savedAt.set(saved.savedAt);
         this.dirty.set(false);
-        this.toast.add({ severity: 'success', summary: 'Settings saved', detail: `${this.country ?? 'No country'} · ${this.tickedCount()} regulator(s)` });
+        // CHG-034: the schedule goes to the crawler, one call per ticked regulator's job
+        const jobs = this.jobsToSchedule();
+        if (!jobs.length) {
+            this.toast.add({ severity: 'success', summary: 'Settings saved', detail: `${this.country ?? 'No country'} · no regulator ticked, so no crawler schedule changed` });
+            return;
+        }
+        const body = this.scheduleRequest();
+        this.savingSchedule.set(true);
+        forkJoin(jobs.map((job) => this.api.setSchedule(job, body).pipe(catchError(() => of(null))))).subscribe((results) => {
+            this.savingSchedule.set(false);
+            const failed = jobs.filter((_, i) => !results[i]);
+            this.loadScheduler();
+            if (failed.length) {
+                this.toast.add({ severity: 'warn', summary: 'Schedule partly saved', detail: `The crawler refused ${failed.length} of ${jobs.length} job(s): ${failed.join(', ')}` });
+            } else {
+                const what = body.mode === 'off' ? 'automatic runs off' : body.mode === 'daily' ? `daily at ${this.schedule.time}` : `weekly on ${WEEKDAYS[this.schedule.weekday]} at ${this.schedule.time}`;
+                this.toast.add({ severity: 'success', summary: 'Settings saved', detail: `${jobs.length} crawler job(s) ${what}; the scheduler applies it within ten seconds` });
+            }
+        });
     }
 
     discard(): void {

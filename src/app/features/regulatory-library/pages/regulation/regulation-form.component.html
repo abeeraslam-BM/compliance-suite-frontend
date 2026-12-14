@@ -4,7 +4,7 @@
             <h1 class="text-2xl font-semibold m-0">Add regulation</h1>
             <p class="text-surface-500 text-sm mt-1 mb-0">Put a regulation in the library by hand: type its details in, or let the API read a PDF or Word file. Either way it is filed in the folder you choose and shown like any crawled record.</p>
         </div>
-        <p-button label="Back to the library" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" routerLink="/regulatory/library" />
+        <p-button label="Back to the library" icon="pi pi-arrow-left" routerLink="/regulatory/library" />
     </div>
 
     <div *ngIf="catalogueError()" class="p-4 mb-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">

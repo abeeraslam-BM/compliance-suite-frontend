@@ -19,6 +19,34 @@
   Library Details keep theirs.
 - Add regulation (Compliance Library) and Library tree (Compliance Rule List) are primary
   (green) buttons.
+- The Sync page's schedule reaches the crawler (UC-2 CHG-034). Save settings calls
+  `PUT /scheduler/jobs/{job}` once per ticked regulator's job: Daily and Weekly set when the job
+  runs, Manual only switches it off; the crawler's schedule table underneath reloads and marks jobs
+  set from the page. The gateway needs one rule line for the route (`UC2.SYNC:EDIT`); until then
+  the toast says the crawler refused the jobs. The page text no longer says "stored for later".
+- The Overview's Open findings tile reads the policy module: the sum of findings to fix over the
+  latest check of each regulation, the same number as the Compliance Checks page's To fix tile,
+  with the P1 count in the caption; it opens Compliance Checks. Shown to accounts with
+  `UC108.POLICY:VIEW`; others keep the placeholder. It had been a placeholder since the policy
+  module was ported.
+- The avatar menu's Settings entry and the empty User Settings page behind it are gone; theme
+  and layout are behind the palette icon as before.
+- The top-bar search box and its small-screen twin in the breadcrumb are gone: neither was
+  wired to anything. They come back when a suite-wide search exists on a backend.
+- Open record, Add regulation and Back to the library are green (primary) on every library
+  screen, not only on the landing page.
+- Library tree: a folder that is loading shows a spinner where its arrow is (the arrow used to
+  vanish until the children arrived), and a click on a folder's name opens and closes it like
+  its arrow does; the folder stays selected.
+- Compliance Rule List: choosing a country narrows the regulator filter to that country's
+  regulators (its regulator folders in the tree, one child-folders call, cached); a ticked
+  regulator outside the country is dropped. Clearing the country shows every regulator again.
+- Compliance Rule List: search, the published-date range and the column sort are sent to
+  `GET /regulations` (`q`, `published_from`, `published_to`, `sort`, `order`) and applied by
+  the API across every matching regulation before paging, instead of to the page in hand.
+  Typing re-queries after a short pause; a header click re-queries. Needs the library API
+  change CHG-036 (branch `feature/chg-036-regulations-list-query`); an older API ignores the parameters and
+  the page then shows the unfiltered page.
 - Every write button is shown only to an account whose permission list holds the code the gateway
   asks for on that route, the way the analysis module already did: Add regulation (and its route),
   Edit and version status, Accept and Reject (single and selected), Run now, Sync now and Save

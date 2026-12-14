@@ -3,7 +3,7 @@
 
     <div *ngIf="error()" class="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm">
         <i class="pi pi-exclamation-triangle mr-2"></i>{{ error() }}
-        <a routerLink="/regulatory/library" class="ml-2 underline">Back to the library</a>
+        <p-button label="Back to the library" icon="pi pi-arrow-left" size="small" styleClass="ml-2" routerLink="/regulatory/library" />
     </div>
 
     <ng-container *ngIf="regulation() as reg">

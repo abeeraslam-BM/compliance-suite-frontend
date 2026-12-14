@@ -22,21 +22,24 @@ import {
     RegulationDetail,
     RegulationDetailResponse,
     RegulationsByCategoryResponse,
+    RegulationsQuery,
     RegulationsResponse,
-    RegulatorStatusResponse,
     RegulatorsResponse,
+    RegulatorStatusResponse,
     Run,
     RunChangesResponse,
     RunsResponse,
     SchedulerJobsResponse,
+    ScheduleSetRequest,
+    ScheduleSetResponse,
     StalenessResponse,
     TriggerResponse,
     UpdateRegulationBody,
     UpdateRegulationResponse,
     UploadRegulationFields,
     UploadRegulationResponse,
-    VersionStatusResponse,
-    VersionsResponse
+    VersionsResponse,
+    VersionStatusResponse
 } from '../models/regulatory.model';
 
 /**
@@ -140,14 +143,20 @@ export class CrawlerApiService {
     /**
      * GET /regulations: paged list, grouped by country in the response. `regulator` accepts
      * several values (full name or acronym); `country` one name or alpha-3 code. No `limit`
-     * means every matching row in one answer.
+     * means every matching row in one answer. `q`, the published range and `sort`/`order`
+     * narrow and order the whole result on the API, not the page.
      */
-    regulations(opts: { country?: string | null; regulators?: string[]; limit?: number; offset?: number } = {}): Observable<RegulationsResponse> {
+    regulations(opts: RegulationsQuery = {}): Observable<RegulationsResponse> {
         let params = new HttpParams();
         if (opts.country) params = params.set('country', opts.country);
         for (const r of opts.regulators ?? []) params = params.append('regulator', r);
         if (opts.limit != null) params = params.set('limit', opts.limit);
         if (opts.offset) params = params.set('offset', opts.offset);
+        // search, published-date range and sort are applied by the API across every matching row, before paging
+        if (opts.q?.trim()) params = params.set('q', opts.q.trim());
+        if (opts.publishedFrom) params = params.set('published_from', opts.publishedFrom);
+        if (opts.publishedTo) params = params.set('published_to', opts.publishedTo);
+        if (opts.sort) params = params.set('sort', opts.sort).set('order', opts.order ?? 'desc');
         return this.http.get<RegulationsResponse>(`${this.baseUrl}/regulations`, { params });
     }
 
@@ -240,9 +249,14 @@ export class CrawlerApiService {
 
     // ── schedule and counters ───────────────────────────────────────────
 
-    /** GET /scheduler/jobs: config/scheduler.yml with next firing times (read-only). */
+    /** GET /scheduler/jobs: config/scheduler.yml plus the application's overrides, with next firing times. */
     schedulerJobs(): Observable<SchedulerJobsResponse> {
         return this.http.get<SchedulerJobsResponse>(`${this.baseUrl}/scheduler/jobs`);
+    }
+
+    /** PUT /scheduler/jobs/{job} (CHG-034): set one job's schedule; the scheduler picks it up within ten seconds. */
+    setSchedule(job: string, body: ScheduleSetRequest): Observable<ScheduleSetResponse> {
+        return this.http.put<ScheduleSetResponse>(`${this.baseUrl}/scheduler/jobs/${encodeURIComponent(job)}`, body);
     }
 
     /** GET /metrics: job history and the number of changes still pending review. */

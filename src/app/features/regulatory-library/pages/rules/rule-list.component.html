@@ -5,7 +5,7 @@
             <p class="text-surface-500 text-sm mt-1 mb-0">One row per regulation captured by the crawler. Open a row for its document and version history.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <p-button label="Export" icon="pi pi-download" severity="secondary" [outlined]="true" (onClick)="exportCsv()" [disabled]="!filtered().length" pTooltip="CSV of the ticked rows, or of this page as shown" tooltipPosition="bottom" />
+            <p-button label="Export" icon="pi pi-download" severity="secondary" [outlined]="true" (onClick)="exportCsv()" [disabled]="!filtered().length" pTooltip="CSV of the ticked rows, or of this page" tooltipPosition="bottom" />
             <p-button label="Library tree" icon="pi pi-sitemap" routerLink="/regulatory/library" />
         </div>
     </div>
@@ -26,11 +26,11 @@
     <div class="flex flex-wrap items-center gap-2 mb-2">
         <p-iconfield class="flex-1 min-w-60">
             <p-inputicon class="pi pi-search" />
-            <input pInputText type="text" class="w-full" placeholder="Search title, reference or folder on this page" [ngModel]="search" (ngModelChange)="onSearch($event)" />
+            <input pInputText type="text" class="w-full" placeholder="Search title, reference, regulator or folder across the library" [ngModel]="search" (ngModelChange)="onSearch($event)" />
         </p-iconfield>
-        <p-select [options]="countries()" optionLabel="label" optionValue="value" [(ngModel)]="country" placeholder="All countries" [showClear]="true" styleClass="w-56" (onChange)="applyFilters()" />
+        <p-select [options]="countries()" optionLabel="label" optionValue="value" [(ngModel)]="country" placeholder="All countries" [showClear]="true" styleClass="w-56" (onChange)="onCountryChange()" />
         <p-multiselect
-            [options]="regulators()"
+            [options]="regulatorOptions()"
             optionLabel="label"
             optionValue="value"
             [(ngModel)]="selectedRegulators"
@@ -60,8 +60,7 @@
 
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs text-surface-500">
         <div>
-            <span *ngIf="narrowed()">Search, dates and sort apply to the {{ rows().length }} rows on this page; {{ filtered().length }} shown. </span>
-            <span *ngIf="!narrowed()">Search, dates and sort apply to the rows on this page.</span>
+            <span>Search, the published range and the column sort apply to every regulation matching the country and regulator filters; the table shows one page of the result.</span>
         </div>
         <div class="flex items-center gap-1">
             <span *ngIf="viewSaved()" class="mr-1"><i class="pi pi-bookmark-fill mr-1"></i>Saved view</span>

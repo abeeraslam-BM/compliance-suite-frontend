@@ -17,7 +17,6 @@ and role guards can be checked before the screens exist.
 | `/analysis/...` | `features/analysis/analysis.routes.ts` (UC-15) | role guard on the queue |
 | `/policy/...` | `features/policy/policy.routes.ts` (UC-108) | role guard on checks |
 | `/admin/...` | `features/admin/admin.routes.ts` | role guard, Administrator, on the whole group |
-| `/user-settings` | placeholder (the topbar's Settings entry) | |
 | `/notfound`, `**` | not-found page | |
 
 Each feature folder owns its `*.routes.ts`; the top-level file only mounts it with the module's
@@ -52,7 +51,7 @@ layout of `features/regulatory-library/`.
 
 1. Signed in as `admin`, click every sidebar entry: each opens a page, the breadcrumb shows the
    group and the entry, no console errors.
-2. The topbar Settings entry opens the User Settings placeholder. (The Dashboards and Upcoming
+2. The topbar's Settings entry and its User Settings placeholder were removed on 2026-12-14; theme and layout live behind the palette icon. (The Dashboards and Upcoming
    Deadlines buttons were removed on 2026-12-09.)
 3. `npm run build` is clean.
 

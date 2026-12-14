@@ -11,6 +11,8 @@ import { Uc15ApiService } from '@/features/analysis/services/uc15-api.service';
 import { uc15ErrorText } from '@/features/analysis/utils/uc15-errors';
 import { Run } from '@/features/regulatory-library/models/regulatory.model';
 import { CrawlerApiService } from '@/features/regulatory-library/services/crawler-api.service';
+import { RegulationCheck } from '@/features/policy/regulation-checks/models/regulation-check.model';
+import { RegulationCheckApiService } from '@/features/policy/regulation-checks/services/regulation-check-api.service';
 import { pendingByType } from '@/features/regulatory-library/utils/pending';
 import { acronymOf, alertSeverity, apiErrorText, fmtDateTime, fmtDuration, fmtNumber, runStateLabel, runStateSeverity } from '@/features/regulatory-library/utils/display';
 
@@ -43,9 +45,12 @@ function latestFinished(row: AnalysisListRow): AnalysisRow | null {
 export class OverviewComponent implements OnInit {
     private api = inject(CrawlerApiService);
     private uc15 = inject(Uc15ApiService);
+    private policy = inject(RegulationCheckApiService);
 
     /** The tile reads UC-15 only for people who may see analyses; others keep the placeholder. */
     readonly canSeeAnalysis = inject(AuthService).hasPermission(PERMISSIONS.uc15AnalysisView);
+    /** The tile reads the policy module only for people who may see it (UC108.POLICY:VIEW); others keep the placeholder. */
+    readonly canSeePolicy = inject(AuthService).hasPermission(PERMISSIONS.uc108PolicyView);
 
     // regulations({limit: 1}): total in the library and the per-country split
     readonly regulationsTotal = signal<number | null>(null);
@@ -64,6 +69,13 @@ export class OverviewComponent implements OnInit {
     readonly reviewAnalyses = signal(0);
     readonly loadingReview = signal(false);
     readonly reviewError = signal<string | null>(null);
+
+    // policy.checks(): the sum of `to_fix` over the latest check of each regulation, as the Compliance Checks page's To fix tile
+    readonly findingsTotal = signal<number | null>(null);
+    readonly findingsP1 = signal(0);
+    readonly findingsChecks = signal(0);
+    readonly loadingFindings = signal(false);
+    readonly findingsError = signal<string | null>(null);
 
     // runs({limit: 100}): the pending counts over every listed run; the newest 6 make the activity timeline
     readonly runs = signal<Run[]>([]);
@@ -107,6 +119,46 @@ export class OverviewComponent implements OnInit {
         this.loadRegulations();
         this.loadRuns();
         this.loadReview();
+        this.loadFindings();
+    }
+
+    /**
+     * Open findings: the Compliance Checks page's To fix number, so the two never disagree. GET /checks lists every
+     * check; the latest per regulation (regulator + title, newest created_at) counts, the same grouping that page uses.
+     */
+    private loadFindings(): void {
+        if (!this.canSeePolicy) return;
+        this.loadingFindings.set(true);
+        this.findingsError.set(null);
+        this.policy.checks().subscribe({
+            next: (checks) => {
+                const latest = this.latestPerRegulation(checks);
+                this.findingsChecks.set(latest.length);
+                this.findingsTotal.set(latest.reduce((n, c) => n + (c.counts?.to_fix ?? 0), 0));
+                this.findingsP1.set(latest.reduce((n, c) => n + (c.counts?.p1 ?? 0), 0));
+                this.loadingFindings.set(false);
+            },
+            error: (err) => {
+                this.findingsError.set(apiErrorText(err, 'The policy module did not answer'));
+                this.loadingFindings.set(false);
+            }
+        });
+    }
+
+    private latestPerRegulation(checks: RegulationCheck[]): RegulationCheck[] {
+        const byTitle = new Map<string, RegulationCheck>();
+        checks.forEach((c) => {
+            const key = `${c.regulator}|${c.title}`.toLowerCase();
+            const seen = byTitle.get(key);
+            if (!seen || c.created_at.localeCompare(seen.created_at) > 0) byTitle.set(key, c);
+        });
+        return [...byTitle.values()];
+    }
+
+    findingsCaption(): string {
+        const n = this.findingsChecks();
+        if (!n) return 'No regulation checked yet';
+        return `${n} regulation${n === 1 ? '' : 's'} checked · ${fmtNumber(this.findingsP1())} priority P1`;
     }
 
     /**
