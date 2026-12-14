@@ -28,6 +28,7 @@ export const PERMISSIONS = {
     uc2LibraryView: 'UC2.LIBRARY:VIEW',
     uc2LibraryExport: 'UC2.LIBRARY:EXPORT',
     uc2ChangeApprove: 'UC2.CHANGE:APPROVE',
+    uc2RegulationAdd: 'UC2.REGULATION:ADD',
     uc2RegulationEdit: 'UC2.REGULATION:EDIT',
     uc2SyncEdit: 'UC2.SYNC:EDIT',
     uc2SchedulerView: 'UC2.SCHEDULER:VIEW',
@@ -44,7 +45,12 @@ export const PERMISSIONS = {
     uc108PolicyAdd: 'UC108.POLICY:ADD',
     uc108CheckAdd: 'UC108.CHECK:ADD',
     uc108AskAdd: 'UC108.ASK:ADD',
-    uc108FindingEdit: 'UC108.FINDING:EDIT'
+    uc108FindingEdit: 'UC108.FINDING:EDIT',
+    uc108ScoringEdit: 'UC108.SCORING:EDIT',
+    uc108MappingEdit: 'UC108.MAPPING:EDIT',
+    uc108TemplateEdit: 'UC108.TEMPLATE:EDIT',
+    uc108InboxEdit: 'UC108.INBOX:EDIT',
+    uc108AuditView: 'UC108.AUDIT:VIEW'
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

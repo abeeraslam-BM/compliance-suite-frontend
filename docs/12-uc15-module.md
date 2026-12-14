@@ -54,8 +54,8 @@ with the UC-15 backend owner rather than calling the crawler API's analysis rout
    `SUPPRESS_ERROR_TOAST` context token from `core/interceptors/globalinterceptor.interceptor`.
 4. **Permissions.** Add the missing codes to `PERMISSIONS` (`uc15AnalysisEdit`,
    `uc15AnalysisExport`, `uc15ServiceEdit`), the same names as the route file. Put the view code
-   on each route's `data.permission`. Do not hide buttons by permission yet (decision of
-   2026-12-02: every function first, gating after roles are confirmed).
+   on each route's `data.permission`. Buttons are gated by code (`hasPermission(PERMISSIONS.x)`)
+   since 2026-12-10; this module did so from the start for start, register and export.
 5. **Screens.** Replace each placeholder's `loadComponent` in `analysis.routes.ts` with the real
    page under `features/analysis/pages/<name>/`; the breadcrumb string stays and must equal the
    menu label. Shared pieces go in `features/analysis/components/`; helpers in `utils/`. Standalone

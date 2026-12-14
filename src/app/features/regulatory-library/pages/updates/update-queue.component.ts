@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -48,6 +50,7 @@ interface FolderGroup {
 })
 export class UpdateQueueComponent implements OnInit {
     private api = inject(CrawlerApiService);
+    readonly canApprove = inject(AuthService).hasPermission(PERMISSIONS.uc2ChangeApprove);
     private router = inject(Router);
     private toast = inject(MessageService);
     private user = inject(CurrentUserService);

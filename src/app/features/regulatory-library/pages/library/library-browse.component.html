@@ -26,7 +26,7 @@
                 tooltipPosition="bottom"
                 (onClick)="showTree.set(!showTree())"
             />
-            <p-button label="Add regulation" icon="pi pi-plus" severity="secondary" [outlined]="true" routerLink="/regulatory/library/new" />
+            <p-button *ngIf="canAdd" label="Add regulation" icon="pi pi-plus" severity="secondary" [outlined]="true" routerLink="/regulatory/library/new" />
         </div>
     </div>
 </div>

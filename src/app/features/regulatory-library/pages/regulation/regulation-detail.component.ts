@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
@@ -65,6 +67,7 @@ type EditSnapshot = Record<EditKey, string | number | null>;
 })
 export class RegulationDetailComponent implements OnInit {
     private api = inject(CrawlerApiService);
+    readonly canEdit = inject(AuthService).hasPermission(PERMISSIONS.uc2RegulationEdit);
     private route = inject(ActivatedRoute);
     private toast = inject(MessageService);
     private confirm = inject(ConfirmationService);

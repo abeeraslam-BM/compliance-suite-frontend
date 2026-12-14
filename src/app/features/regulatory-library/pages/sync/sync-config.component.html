@@ -6,7 +6,7 @@
         </div>
         <div class="flex gap-2">
             <p-button label="Open review queue" icon="pi pi-inbox" severity="secondary" [outlined]="true" routerLink="/regulatory/updates" />
-            <p-button label="Sync now" icon="pi pi-sync" (onClick)="syncNow()" [loading]="syncing()" [disabled]="!tickedCount() || anyRunning()" [pTooltip]="anyRunning() ? 'A sync is already running' : ''" />
+            <p-button *ngIf="canSync" label="Sync now" icon="pi pi-sync" (onClick)="syncNow()" [loading]="syncing()" [disabled]="!tickedCount() || anyRunning()" [pTooltip]="anyRunning() ? 'A sync is already running' : ''" />
         </div>
     </div>
 
@@ -154,11 +154,12 @@
                 >Last saved {{ fmtDateTime(savedAt()) }} · scope: {{ country || '—' }}<span *ngIf="tickedCount()"> · {{ tickedCount() }} regulator(s)</span></ng-container
             >
             <ng-container *ngIf="!savedAt()">Not saved yet</ng-container>
-            <span *ngIf="dirty()" class="text-orange-600 ml-2">unsaved changes</span>
+            <span *ngIf="dirty() && canSync" class="text-orange-600 ml-2">unsaved changes</span>
+            <span *ngIf="!canSync" class="text-surface-500 ml-2"><i class="pi pi-lock mr-1"></i>Read only: saving the scope and schedule, and Sync now, need the sync-edit permission.</span>
         </span>
         <div class="flex gap-2">
-            <p-button label="Discard changes" severity="secondary" [text]="true" (onClick)="discard()" [disabled]="!dirty()" />
-            <p-button label="Save settings" icon="pi pi-save" (onClick)="save()" [disabled]="!dirty()" />
+            <p-button *ngIf="canSync" label="Discard changes" severity="secondary" [text]="true" (onClick)="discard()" [disabled]="!dirty()" />
+            <p-button *ngIf="canSync" label="Save settings" icon="pi pi-save" (onClick)="save()" [disabled]="!dirty()" />
         </div>
     </div>
 

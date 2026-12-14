@@ -1,4 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -37,6 +39,7 @@ const NO_DEPARTMENT = 'No department';
 })
 export class NewRegulationCheckComponent implements OnInit {
     private api = inject(RegulationCheckApiService);
+    readonly canEditMapping = inject(AuthService).hasPermission(PERMISSIONS.uc108MappingEdit);
     private router = inject(Router);
     private route = inject(ActivatedRoute);
     private currentUser = inject(CurrentUserService);

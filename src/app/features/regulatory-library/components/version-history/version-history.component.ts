@@ -69,7 +69,7 @@ export class VersionHistoryComponent {
     readonly oldestFirst = computed(() => [...this.versions()].reverse());
     readonly latestId = computed(() => this.versions()[0]?.version_id ?? null);
     readonly selected = computed(() => this.byId(this.selectedId()) ?? this.versions()[0] ?? null);
-    readonly newer = computed(() => this.byId(this.newerId()) ?? this.versions()[0] ?? null);
+    readonly newer = computed<RegulationVersion | null>(() => this.byId(this.newerId()) ?? this.versions()[0] ?? null);
     readonly older = computed<RegulationVersion | null>(() => {
         const chosen = this.byId(this.olderId());
         if (chosen) return chosen;

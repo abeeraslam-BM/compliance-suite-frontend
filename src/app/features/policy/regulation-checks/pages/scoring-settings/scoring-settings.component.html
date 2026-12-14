@@ -83,8 +83,9 @@
 
         <div class="flex flex-wrap items-center gap-3 mt-6">
             <input pInputText [(ngModel)]="note" placeholder="Why (optional)" class="flex-1 min-w-64" maxlength="500" />
-            <p-button label="Reset to defaults" severity="secondary" [outlined]="true" [disabled]="isDefault" (onClick)="resetToDefaults()" />
-            <p-button label="Save" icon="pi pi-check" [disabled]="!changed" [loading]="saving" (onClick)="save()" />
+            <p-button *ngIf="canEdit" label="Reset to defaults" severity="secondary" [outlined]="true" [disabled]="isDefault" (onClick)="resetToDefaults()" />
+            <p-button *ngIf="canEdit" label="Save" icon="pi pi-check" [disabled]="!changed" [loading]="saving" (onClick)="save()" />
+            <span *ngIf="!canEdit" class="text-xs text-surface-500"><i class="pi pi-lock mr-1"></i>Read only: changing the scoring needs the scoring-edit permission.</span>
         </div>
 
         <!-- Recalculate -->
@@ -95,7 +96,7 @@
                     <div class="text-sm text-surface-500">Applies the saved rules to every finished check's findings, with today's date for "due within". Code only; texts and owners' decisions don't change.</div>
                 </div>
                 @if (!confirmRecalc) {
-                    <p-button label="Recalculate" icon="pi pi-refresh" severity="secondary" [disabled]="changed" (onClick)="confirmRecalc = true" />
+                    <p-button *ngIf="canEdit" label="Recalculate" icon="pi pi-refresh" severity="secondary" [disabled]="changed" (onClick)="confirmRecalc = true" />
                 } @else {
                     <div class="flex gap-2">
                         <p-button label="Recalculate now" icon="pi pi-refresh" severity="warn" [loading]="recalculating" (onClick)="recalculate()" />

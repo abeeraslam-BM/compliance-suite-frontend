@@ -161,8 +161,8 @@
     <ng-container *ngIf="!loadingChanges() && view === 'grid' && filtered().length">
         <div class="flex items-center gap-2 mb-2" *ngIf="pendingSelected().length">
             <span class="text-sm text-surface-500">{{ pendingSelected().length }} pending selected</span>
-            <p-button label="Accept selected" icon="pi pi-check" size="small" (onClick)="openBulk('accepted')" />
-            <p-button label="Reject selected" icon="pi pi-times" size="small" severity="danger" [outlined]="true" (onClick)="openBulk('rejected')" />
+            <p-button *ngIf="canApprove" label="Accept selected" icon="pi pi-check" size="small" (onClick)="openBulk('accepted')" />
+            <p-button *ngIf="canApprove" label="Reject selected" icon="pi pi-times" size="small" severity="danger" [outlined]="true" (onClick)="openBulk('rejected')" />
         </div>
         <p-table [value]="filtered()" [(selection)]="selectedRows" dataKey="change_id" [paginator]="filtered().length > 25" [rows]="25" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll">
             <ng-template pTemplate="header">

@@ -17,7 +17,7 @@
                 <div class="font-semibold"><i class="pi pi-database mr-1 text-blue-600"></i>New in the regulatory library ({{ inbox.length }})</div>
                 <div class="flex items-center gap-2 text-xs text-surface-500">
                     Looked at every {{ watchHours }} h
-                    <p-button label="Look now" icon="pi pi-refresh" size="small" [text]="true" [loading]="inboxBusy" (onClick)="lookNow()" />
+                    <p-button *ngIf="canEditInbox" label="Look now" icon="pi pi-refresh" size="small" [text]="true" [loading]="inboxBusy" (onClick)="lookNow()" />
                 </div>
             </div>
             <div class="flex flex-col gap-2">
@@ -62,7 +62,7 @@
                             </div>
                         </div>
                         <p-tag [value]="i.change === 'new' ? 'New' : 'New library version · re-check'" [severity]="i.change === 'new' ? 'info' : 'warn'" />
-                        <p-button label="Dismiss" severity="secondary" [text]="true" size="small" [disabled]="inboxBusy" (onClick)="dismiss(i)" />
+                        <p-button *ngIf="canEditInbox" label="Dismiss" severity="secondary" [text]="true" size="small" [disabled]="inboxBusy" (onClick)="dismiss(i)" />
                         <p-button label="Start check" icon="pi pi-play" size="small" (onClick)="startFromInbox(i)" />
                     </div>
                 }

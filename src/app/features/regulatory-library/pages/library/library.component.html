@@ -5,7 +5,7 @@
             <p class="text-surface-500 text-sm mt-1 mb-0">Regulations by country and regulator. Open a regulator to browse its folders.</p>
         </div>
         <div class="flex items-center gap-2">
-            <p-button label="Add regulation" icon="pi pi-plus" severity="secondary" [outlined]="true" routerLink="/regulatory/library/new" />
+            <p-button *ngIf="canAdd" label="Add regulation" icon="pi pi-plus" routerLink="/regulatory/library/new" />
             <p-button icon="pi pi-refresh" [rounded]="true" [outlined]="true" severity="secondary" pTooltip="Reload the list" tooltipPosition="left" (onClick)="loadRoots(true)" [loading]="loadingRoots()" />
         </div>
     </div>

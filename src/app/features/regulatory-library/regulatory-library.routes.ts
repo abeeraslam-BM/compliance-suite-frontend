@@ -1,3 +1,4 @@
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
@@ -9,7 +10,7 @@ export const routes: Routes = [
     },
     {
         path: 'library/new',
-        data: { breadcrumb: 'Add regulation' },
+        data: { breadcrumb: 'Add regulation', permission: PERMISSIONS.uc2RegulationAdd },
         loadComponent: () => import('./pages/regulation/regulation-form.component').then((m) => m.RegulationFormComponent)
     },
     {

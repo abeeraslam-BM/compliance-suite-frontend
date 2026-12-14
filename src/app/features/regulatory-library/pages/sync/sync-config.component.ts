@@ -1,4 +1,6 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -42,6 +44,9 @@ interface RegulatorRow {
 })
 export class SyncConfigComponent implements OnInit, OnDestroy {
     private api = inject(CrawlerApiService);
+    /** Sync now, Run now and the saved scope and schedule are UC2.SYNC:EDIT; the crawler's own schedule table is UC2.SCHEDULER:VIEW. */
+    readonly canSync = inject(AuthService).hasPermission(PERMISSIONS.uc2SyncEdit);
+    readonly canSeeJobs = inject(AuthService).hasPermission(PERMISSIONS.uc2SchedulerView);
     private scopeStore = inject(SyncScopeService);
     private tree = inject(LibraryTreeService);
     private toast = inject(MessageService);
@@ -260,6 +265,7 @@ export class SyncConfigComponent implements OnInit, OnDestroy {
     }
 
     loadScheduler(): void {
+        if (!this.canSeeJobs) return;
         this.api.schedulerJobs().subscribe({
             next: (r) => {
                 this.schedulerJobs.set(r.jobs);

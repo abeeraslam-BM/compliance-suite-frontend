@@ -1,4 +1,6 @@
 import { Component, OnChanges, inject, input } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { MessageModule } from 'primeng/message';
@@ -43,12 +45,15 @@ interface AuditPage {
 })
 export class InstructionFlagsComponent implements OnChanges {
     private http = inject(HttpClient);
+    /** The check's audit trail is UC108.AUDIT:VIEW; without it the flags stay hidden instead of being refused. */
+    private readonly canSee = inject(AuthService).hasPermission(PERMISSIONS.uc108AuditView);
     readonly checkId = input.required<string>();
     flags: Flag[] = [];
     total = 0;
     open = false;
 
     ngOnChanges(): void {
+        if (!this.canSee) return;
         this.http.get<AuditPage>(`/policyapi/checks/${this.checkId()}/audit`, { params: { event: 'security.instruction_like', size: 50 } }).subscribe({
             next: (p) => {
                 this.total = p.total;

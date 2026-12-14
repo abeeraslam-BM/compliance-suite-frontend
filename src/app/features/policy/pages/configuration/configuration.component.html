@@ -21,6 +21,8 @@
                 <app-pc-scoring-settings />
             } @else if (loading) {
                 <div class="flex items-center justify-center gap-2 py-16 text-surface-500"><i class="pi pi-spin pi-spinner"></i>Loading the settings…</div>
+            } @else if (!canEditSettings && tab !== 'report') {
+                <div class="p-4 rounded-lg border border-surface-200 bg-surface-50 text-surface-600 text-sm"><i class="pi pi-lock mr-2"></i>Models, organisation, reviews and alerts, and document types are the administrator's settings (Application Settings under Administration). Severity and priority, and the report template, are on their own tabs.</div>
             } @else if (values && settings) {
                 @if (error) {
                     <p-message severity="error" [text]="error" styleClass="mb-4 w-full" />
@@ -266,7 +268,7 @@
                                         <p-button label="Download default" icon="pi pi-download" severity="secondary" [text]="true" size="small" (onClick)="downloadTemplate(0)" />
                                     }
                                     <input #templatePicker type="file" accept=".docx" class="hidden" (change)="uploadTemplate(templatePicker)" />
-                                    <p-button label="Upload new template" icon="pi pi-upload" size="small" [loading]="templateBusy" (onClick)="templatePicker.click()" />
+                                    <p-button *ngIf="canEditTemplate" label="Upload new template" icon="pi pi-upload" size="small" [loading]="templateBusy" (onClick)="templatePicker.click()" />
                                 </div>
                                 @if (templateError) {
                                     <p-message severity="error" [text]="templateError" styleClass="mb-3" />
@@ -294,14 +296,14 @@
                                                     @if (t.active) {
                                                         <span class="text-xs text-surface-500">In use</span>
                                                     } @else {
-                                                        <p-button label="Use" size="small" [text]="true" (onClick)="useTemplate(t.version)" />
+                                                        <p-button *ngIf="canEditTemplate" label="Use" size="small" [text]="true" (onClick)="useTemplate(t.version)" />
                                                     }
                                                 </td>
                                             </tr>
                                         </ng-template>
                                     </p-table>
                                     @if (activeTemplate) {
-                                        <p-button label="Go back to the default template" size="small" [text]="true" severity="secondary" (onClick)="useTemplate(0)" />
+                                        <p-button *ngIf="canEditTemplate" label="Go back to the default template" size="small" [text]="true" severity="secondary" (onClick)="useTemplate(0)" />
                                     }
                                 }
                                 @if (fieldList.length) {

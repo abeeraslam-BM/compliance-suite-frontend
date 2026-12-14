@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -29,6 +31,7 @@ import { DiffResult, diffLines } from '../../utils/text-diff';
 })
 export class ChangeReviewComponent implements OnInit {
     private api = inject(CrawlerApiService);
+    readonly canApprove = inject(AuthService).hasPermission(PERMISSIONS.uc2ChangeApprove);
     private route = inject(ActivatedRoute);
     private router = inject(Router);
     private toast = inject(MessageService);

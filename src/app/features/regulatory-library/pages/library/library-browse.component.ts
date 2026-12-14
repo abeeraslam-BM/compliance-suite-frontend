@@ -1,4 +1,6 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -35,6 +37,7 @@ const PAGE_SIZE = 15;
 export class LibraryBrowseComponent implements OnInit {
     private tree = inject(LibraryTreeService);
     private api = inject(CrawlerApiService);
+    readonly canAdd = inject(AuthService).hasPermission(PERMISSIONS.uc2RegulationAdd);
     private route = inject(ActivatedRoute);
     private router = inject(Router);
     private destroyRef = inject(DestroyRef);

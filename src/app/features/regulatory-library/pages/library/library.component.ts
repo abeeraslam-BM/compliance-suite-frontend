@@ -1,4 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -34,6 +36,7 @@ export interface CountryCard {
 export class LibraryComponent implements OnInit {
     private tree = inject(LibraryTreeService);
     private api = inject(CrawlerApiService);
+    readonly canAdd = inject(AuthService).hasPermission(PERMISSIONS.uc2RegulationAdd);
     private router = inject(Router);
 
     readonly countries = signal<CountryCard[]>([]);

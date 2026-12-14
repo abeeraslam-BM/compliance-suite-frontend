@@ -17,6 +17,24 @@
   made the race visible.
 - The Add regulation button is gone from the Compliance Rule List; the library landing and
   Library Details keep theirs.
+- Add regulation (Compliance Library) and Library tree (Compliance Rule List) are primary
+  (green) buttons.
+- Every write button is shown only to an account whose permission list holds the code the gateway
+  asks for on that route, the way the analysis module already did: Add regulation (and its route),
+  Edit and version status, Accept and Reject (single and selected), Run now, Sync now and Save
+  settings; in the policy module scoring Save, Reset and Recalculate, saved-mapping Save and Delete,
+  report template Upload, Use and Go back, inbox Look now and Dismiss; the instruction flags read
+  the audit trail only with `UC108.AUDIT:VIEW`. The Sync page's crawler schedule table needs
+  `UC2.SCHEDULER:VIEW`. A short note replaces the buttons where one is useful. Six codes joined
+  `PERMISSIONS` for this (`UC2.REGULATION:ADD`, `UC108.SCORING:EDIT`, `UC108.MAPPING:EDIT`,
+  `UC108.TEMPLATE:EDIT`, `UC108.INBOX:EDIT`, `UC108.AUDIT:VIEW`). Signed in as the seeded officer
+  or administrator, no screen makes a call the gateway refuses.
+- Two pages no longer ask the gateway for what the signed-in account cannot have, so the officer
+  sees no "No access" toast: Regulator Monitoring's Jobs tab needs `UC2.SCHEDULER:VIEW` and says
+  so without it; Policy Configuration's Models, Organisation, Reviews and alerts and Document
+  types tabs need `SUITE.SETTINGS:EDIT` and say so without it, opening on Severity and priority
+  instead. Severity and priority and the report template stay readable (`UC108.SCORING:VIEW`,
+  `UC108.TEMPLATE:VIEW`).
 - The topbar's Upcoming Deadlines (no action behind it) and Dashboards (a second way to the
   home route) buttons are gone.
 - Versions on the regulation page and in Library Details are one interface in the Versions

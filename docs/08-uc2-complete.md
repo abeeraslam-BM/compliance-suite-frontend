@@ -1,9 +1,13 @@
 # 08. UC-02 complete: every function of the crawler API that belongs to the front end
 
 Date: 2026-12-02. Goal: phase 1 of `handoff/standalone-plan.md`. Every screen is built with every
-function it can have; nothing inside a screen is hidden by permission yet (decision of 2026-12-02 in
-`handoff/gateway-integration-plan.md`). Restriction per button follows once management confirms
-the roles and their responsibilities.
+function it can have. Since 2026-12-10 every write button is shown only to an account whose
+permission list holds the code the gateway asks for on that route (`hasPermission(PERMISSIONS.x)`):
+Add regulation (`UC2.REGULATION:ADD`, also the `library/new` route), Edit and the version status
+(`UC2.REGULATION:EDIT`), Accept and Reject (`UC2.CHANGE:APPROVE`), Run now, Sync now and Save
+settings (`UC2.SYNC:EDIT`). Reads that need an administrator's code are skipped with a note instead
+of being refused: the Monitoring Jobs tab and the Sync page's crawler schedule (`UC2.SCHEDULER:VIEW`).
+Which role holds the write codes is the identity service's seed, not this front end's.
 
 ## New and changed screens
 

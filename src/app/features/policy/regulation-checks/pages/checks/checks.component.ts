@@ -1,4 +1,6 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -45,6 +47,7 @@ const NO_COUNTRY = 'Country not set';
 })
 export class RegulationChecksComponent implements OnInit, OnDestroy {
     private api = inject(RegulationCheckApiService);
+    readonly canEditInbox = inject(AuthService).hasPermission(PERMISSIONS.uc108InboxEdit);
     private router = inject(Router);
     private currentUser = inject(CurrentUserService);
     private poll?: Subscription;

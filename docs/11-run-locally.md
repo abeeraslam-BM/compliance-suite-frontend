@@ -115,8 +115,13 @@ key is per machine, since UC-15 keeps only its hash. One laptop-specific step: S
 blocks the Rust build of `lingua-language-detector` 2.x that UC-15's requirements install, so the
 venv holds the pure-Python 1.4.2 instead (`pip install "lingua-language-detector<2"`, then
 `pip install -U regex` because 1.x pins an older regex than transformers needs; both import). The
-check: signed in, `GET /uc15api/v1/analyses` answers 200 and `/v1/options` lists the models; the
-registers answer 503 "storage off" until storage is on.
+check: signed in, `GET /uc15api/v1/analyses` answers 200 and `/v1/options` lists the models.
+Storage was then turned on the same day, following the developer's database note: there is no
+shared UC-15 database yet, so each machine makes its own. `.env` points at the local SQL Server
+(`MSSQL_SERVER=localhost\SQLEXPRESS`, `MSSQL_DATABASE=uc15`, ODBC Driver 18), `storage.enabled: true`
+in `config/uc15.yml`, then `python -m storage.migrate --create-database` made the database and its
+tables. The register routes answer 200 with empty lists until an analysis is run, which needs the
+model key.
 
 ## 6. What the gateway changes (found 2026-12-09, first run with every prefix through it)
 

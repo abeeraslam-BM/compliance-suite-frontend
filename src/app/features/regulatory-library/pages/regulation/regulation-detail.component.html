@@ -25,7 +25,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <app-analyse-button [regulationId]="reg.id" />
-                <p-button label="Edit" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="openEdit()" />
+                <p-button *ngIf="canEdit" label="Edit" icon="pi pi-pencil" size="small" severity="secondary" [outlined]="true" (onClick)="openEdit()" />
                 <a *ngIf="reg.document_url" [href]="reg.document_url" target="_blank" rel="noopener noreferrer">
                     <p-button label="Source" icon="pi pi-external-link" size="small" severity="secondary" [outlined]="true" />
                 </a>
@@ -84,7 +84,7 @@
                         [versions]="versions()"
                         [activeId]="activeVersion()?.version_id ?? null"
                         [busyId]="settingVersion()"
-                        [canSetStatus]="true"
+                        [canSetStatus]="canEdit"
                         (setStatus)="confirmVersionStatus($event)"
                     />
                 </p-tabpanel>

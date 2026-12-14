@@ -12,6 +12,8 @@ import { MessageService } from 'primeng/api';
 import { Subscription, of, timer } from 'rxjs';
 import { catchError, switchMap, takeWhile } from 'rxjs/operators';
 import { StatCardComponent } from '@/shared/components/stat-card/stat-card.component';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { AlertRun, JobState, RegulatorEntry, SchedulerJob, StaleRegulator } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { acronymOf, alertSeverity, fmtDateTime, fmtDuration, fmtNumber, runStateLabel, runStateSeverity } from '../../utils/display';
@@ -75,6 +77,10 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     readonly schedulerTimezone = signal<string>('');
     readonly loadingJobs = signal(false);
     readonly jobsError = signal<string | null>(null);
+    /** GET /trigger/monitor and GET /scheduler/jobs are the administrator's (UC2.SCHEDULER:VIEW); without it the
+     *  Jobs tab says so instead of asking and being refused. Alerts, staleness and pipeline status stay. */
+    readonly canSeeJobs = inject(AuthService).hasPermission(PERMISSIONS.uc2SchedulerView);
+    readonly canSync = inject(AuthService).hasPermission(PERMISSIONS.uc2SyncEdit);
     readonly starting = signal<Set<string>>(new Set());
     private polls = new Map<string, Subscription>();
 
@@ -195,6 +201,7 @@ export class MonitoringComponent implements OnInit, OnDestroy {
     // ── jobs ────────────────────────────────────────────────────────────
 
     loadJobs(): void {
+        if (!this.canSeeJobs) return;
         this.loadingJobs.set(true);
         this.jobsError.set(null);
         this.api.monitorJobs().subscribe({

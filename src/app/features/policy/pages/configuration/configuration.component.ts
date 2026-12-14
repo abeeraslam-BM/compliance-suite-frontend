@@ -1,3 +1,5 @@
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -98,8 +100,13 @@ export class ConfigurationComponent implements OnInit {
     private http = inject(HttpClient);
     private user = inject(CurrentUserService);
     private readonly url = '/policyapi/settings';
+    /** GET and PUT /settings are the administrator's (SUITE.SETTINGS:EDIT). Without it the settings tabs say so instead of
+     *  asking and being refused; Severity and priority (scoring, UC108.SCORING:VIEW) and the report template stay. */
+    readonly canEditSettings = inject(AuthService).hasPermission(PERMISSIONS.settingsEdit);
+    readonly canEditTemplate = inject(AuthService).hasPermission(PERMISSIONS.uc108TemplateEdit);
 
-    tab = 'models';
+    // without the administrator's settings permission the page opens on the first tab the officer may read
+    tab = this.canEditSettings ? 'models' : 'severity';
     settings: Settings | null = null;
     values: Values | null = null;
     roles = '';
@@ -148,6 +155,11 @@ export class ConfigurationComponent implements OnInit {
     }
 
     private load(): void {
+        if (!this.canEditSettings) {
+            this.loading = false;
+            this.loadTemplates();
+            return;
+        }
         this.http
             .get<Settings>(this.url)
             .pipe(finalize(() => (this.loading = false)))

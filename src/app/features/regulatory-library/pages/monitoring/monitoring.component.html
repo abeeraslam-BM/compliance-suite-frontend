@@ -121,9 +121,10 @@
                 <p class="text-sm text-surface-500 mt-0 mb-3">
                     Every monitor job: its schedule from the crawler's configuration<span *ngIf="schedulerTimezone()"> ({{ schedulerTimezone() }})</span>, its last stored run and its state in this API process.
                 </p>
+                <div *ngIf="!canSeeJobs" class="p-4 rounded-lg border border-surface-200 bg-surface-50 text-surface-600 text-sm"><i class="pi pi-lock mr-2"></i>The job state and schedule are the administrator's (Sync Configuration under Administration). Alerts, staleness and pipeline status are on the other tabs.</div>
                 <div *ngIf="loadingJobs()" class="text-surface-400 text-sm py-4"><i class="pi pi-spin pi-spinner mr-2"></i>Loading jobs</div>
                 <div *ngIf="jobsError()" class="p-4 rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm mb-3"><i class="pi pi-exclamation-triangle mr-2"></i>{{ jobsError() }}</div>
-                <p-table *ngIf="!loadingJobs()" [value]="rows()" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll" dataKey="job">
+                <p-table *ngIf="canSeeJobs && !loadingJobs()" [value]="rows()" styleClass="p-datatable-sm" [rowHover]="true" responsiveLayout="scroll" dataKey="job">
                     <ng-template pTemplate="header">
                         <tr>
                             <th>Job</th>
@@ -163,6 +164,7 @@
                             </td>
                             <td class="text-right">
                                 <p-button
+                                    *ngIf="canSync"
                                     label="Run now"
                                     icon="pi pi-play"
                                     size="small"

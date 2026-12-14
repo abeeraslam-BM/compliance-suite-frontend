@@ -353,8 +353,8 @@
                     }
                 </div>
                 <div class="flex justify-end gap-2">
-                    <p-button label="Delete" icon="pi pi-trash" severity="danger" [text]="true" size="small" (onClick)="deleteSaved(m)" />
-                    <p-button label="Save" icon="pi pi-check" size="small" [disabled]="!editing[m.mapping_id].text" (onClick)="saveEdit(m)" />
+                    <p-button *ngIf="canEditMapping" label="Delete" icon="pi pi-trash" severity="danger" [text]="true" size="small" (onClick)="deleteSaved(m)" />
+                    <p-button *ngIf="canEditMapping" label="Save" icon="pi pi-check" size="small" [disabled]="!editing[m.mapping_id].text" (onClick)="saveEdit(m)" />
                 </div>
             </div>
         } @empty {

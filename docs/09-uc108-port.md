@@ -35,11 +35,15 @@ component instead of the top bar. Moving the bell into the top bar is one line i
 ## Permissions
 
 The policy mount keeps `UC108.POLICY:VIEW`; menu rows use `UC108.POLICY:VIEW` and, for Ask,
-`UC108.ASK:ADD`. Nothing inside a screen is hidden yet (decision of 2026-12-02). The gateway's
-`routes/uc108.yaml` adds codes this front end does not test yet: `UC108.REPORT:EXPORT`,
-`UC108.REPORT:ADD`, `UC108.AUDIT:VIEW`, `UC108.SCORING:VIEW/EDIT`, `UC108.MAPPING:VIEW/EDIT`,
-`UC108.TEMPLATE:VIEW/EDIT`, `UC108.INBOX:EDIT`, and `SUITE.SETTINGS:EDIT` for `/settings`. They go
-into `PERMISSIONS` when the per-button gating starts.
+`UC108.ASK:ADD`. Since 2026-12-10 the write buttons whose routes need a code outside the officer's
+bundle are shown only with that code: scoring Save, Reset and Recalculate (`UC108.SCORING:EDIT`),
+saved-mapping Save and Delete (`UC108.MAPPING:EDIT`), report template Upload, Use and Go back
+(`UC108.TEMPLATE:EDIT`), the library inbox's Look now and Dismiss (`UC108.INBOX:EDIT`); the
+instruction flags read the check's audit trail only with `UC108.AUDIT:VIEW`, and Configuration's
+Models, Organisation, Reviews and alerts and Document types tabs need `SUITE.SETTINGS:EDIT`. Not
+tested yet: `UC108.REPORT:EXPORT`, `UC108.REPORT:ADD` (the officer holds both). Open with the
+gateway owner: `POST /requirements/preview` (reading an uploaded requirements file in New Check)
+sits under `UC108.MAPPING:EDIT`, which the officer lacks.
 
 ## Running it
 

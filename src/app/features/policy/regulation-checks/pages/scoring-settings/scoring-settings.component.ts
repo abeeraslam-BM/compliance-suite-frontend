@@ -1,4 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
+import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -24,6 +26,7 @@ import { Recalculated, ScoringRules, ScoringSettings, ScoringVersion } from '../
 })
 export class ScoringSettingsComponent implements OnInit {
     private api = inject(RegulationCheckApiService);
+    readonly canEdit = inject(AuthService).hasPermission(PERMISSIONS.uc108ScoringEdit);
     private currentUser = inject(CurrentUserService);
 
     settings: ScoringSettings | null = null;
