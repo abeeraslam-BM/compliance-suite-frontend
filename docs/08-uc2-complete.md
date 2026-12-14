@@ -108,6 +108,9 @@ under Regulatory Update Review. Routes: `library/new` sits before `library/:id`.
   `pending` block over every run since CHG-037; the page summed before). Since
   2026-12-14 the Sync page's Test connection probes `GET /regulations?limit=1`, which every
   library reader may call; it had still used `/health` and always reported no answer.
+- `GET/PUT/DELETE /sync/scope` (CHG-038, 2026-12-14): the installation's scope. The Sync page
+  reads and writes it; until the gateway lists the routes (GET under UC2.LIBRARY:VIEW, PUT and
+  DELETE under UC2.SYNC:EDIT) the page falls back to its browser copy and says so.
 - `GET /regulations/{id}/review` (the injection-guard record, CHG-008) is not in the gateway's
   route file. Since 2026-12-14 the review page reads it for a held row and shows the reasons,
   the hits with their context, the guard mode and time; while the rule is missing the block says

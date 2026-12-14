@@ -73,6 +73,10 @@
   admin pages replaced the placeholders on 2026-12-03.
 - Green primaries on the admin pages too: the four Open buttons on Application Settings, and
   Auto-refresh on Service Health (filled while on, outlined while off; the grey toggle is gone).
+- Sync Configuration saves the scope on the crawler API (CHG-038, `PUT /sync/scope`) before the
+  schedules, loads it from `GET /sync/scope` for everyone, and shows who saved it and when; a job
+  the scope leaves out is marked "out of scope" in the schedule table. Until the gateway has the
+  rules the page says it is showing this browser's copy. Application Settings says so.
 - The date and number formatters live once, in `shared/utils/format.ts`; the regulatory library
   and analysis display helpers re-export them, so every page keeps its imports and its output.
 - Overview's "Updates to review" and the Update Queue's counts read the `pending` block

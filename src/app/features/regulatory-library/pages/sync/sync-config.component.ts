@@ -13,11 +13,11 @@ import { TooltipModule } from 'primeng/tooltip';
 import { MessageService } from 'primeng/api';
 import { Subscription, forkJoin, of, timer } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { Category, JobState, RegulatorEntry, Run, ScheduleMode, ScheduleSetRequest, SchedulerJob, SyncSchedule } from '../../models/regulatory.model';
+import { Category, JobState, RegulatorEntry, Run, ScheduleMode, ScheduleSetRequest, SchedulerJob, SyncSchedule, SyncScopeRecord } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { LibraryTreeService } from '../../services/library-tree.service';
 import { SyncScopeService } from '../../services/sync-scope.service';
-import { WEEKDAYS, acronymOf, alertSeverity, fmtDateTime, fmtDuration, fmtNumber, regulatorStatusSeverity, runStateLabel, runStateSeverity } from '../../utils/display';
+import { apiErrorText, WEEKDAYS, acronymOf, alertSeverity, fmtDateTime, fmtDuration, fmtNumber, regulatorStatusSeverity, runStateLabel, runStateSeverity } from '../../utils/display';
 
 /** One regulator as the Scope section lists it: catalogue entry joined to the API's registry. */
 interface RegulatorRow {
@@ -90,6 +90,10 @@ export class SyncConfigComponent implements OnInit, OnDestroy {
     readonly history = signal<Run[]>([]);
     readonly loadingHistory = signal(false);
     readonly savedAt = signal<string | null>(this.scopeStore.scope().savedAt);
+    /** CHG-038: the scope as the crawler API holds it; null until GET /sync/scope has answered. */
+    readonly scopeRecord = signal<SyncScopeRecord | null>(null);
+    /** CHG-038: true when the API's scope route is not reachable (no gateway rule yet): the browser copy is in use. */
+    readonly scopeOffline = signal(false);
     readonly dirty = signal(false);
     private poll: Subscription | null = null;
 
@@ -116,9 +120,27 @@ export class SyncConfigComponent implements OnInit, OnDestroy {
         this.country = saved.country;
         this.ticked.set(new Set(saved.regulators));
         this.schedule = { ...saved.schedule };
+        this.loadScope();
         this.loadCatalogue();
         this.loadHistory();
         this.loadScheduler();
+    }
+
+    /** CHG-038: the installation's scope from the API replaces the browser copy; a 404 (no gateway rule yet) keeps the copy. */
+    loadScope(): void {
+        this.api.syncScope().subscribe({
+            next: (r) => {
+                this.scopeRecord.set(r);
+                this.scopeOffline.set(false);
+                if (r.set) {
+                    this.country = r.country;
+                    this.ticked.set(new Set(r.regulators));
+                    this.dirty.set(false);
+                    this.buildRows();
+                }
+            },
+            error: () => this.scopeOffline.set(true)
+        });
     }
 
     ngOnDestroy(): void {
@@ -320,6 +342,21 @@ export class SyncConfigComponent implements OnInit, OnDestroy {
         const saved = this.scopeStore.save({ country: this.country, regulators: [...this.ticked()], schedule: { ...this.schedule }, lastTest: this.connection() });
         this.savedAt.set(saved.savedAt);
         this.dirty.set(false);
+        // CHG-038: the scope goes to the crawler first, so the other regulators' jobs stop; then the schedules
+        const regulators = [...this.ticked()];
+        if (regulators.length) {
+            this.api.setSyncScope({ country: this.country, regulators }).subscribe({
+                next: (r) => {
+                    this.scopeRecord.set(r);
+                    this.scopeOffline.set(false);
+                    this.loadScheduler();
+                },
+                error: (err) => {
+                    this.scopeOffline.set(true);
+                    this.toast.add({ severity: 'warn', summary: 'Scope kept in this browser only', detail: apiErrorText(err, 'The crawler API did not take the scope') });
+                }
+            });
+        }
         // CHG-034: the schedule goes to the crawler, one call per ticked regulator's job
         const jobs = this.jobsToSchedule();
         if (!jobs.length) {

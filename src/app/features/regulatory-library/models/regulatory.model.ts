@@ -454,8 +454,8 @@ export interface SchedulerJob {
     enabled: boolean;
     trigger: string | null;
     schedule: Record<string, unknown> | null;
-    /** CHG-034: 'app' when the schedule was set from this page, 'config' when it is the crawler's shipped one. */
-    source?: 'app' | 'config';
+    /** CHG-034: 'app' when the schedule was set from this page, 'config' when it is the crawler's shipped one; CHG-038: 'scope' when the job is off because its regulator is out of the installation's scope. */
+    source?: 'app' | 'config' | 'scope';
     next_run: string | null;
     mapped_to_a_function: boolean;
     last_run: { run_id: number; state: string; finished_at: string | null; alert_level: string | null } | null;
@@ -534,7 +534,27 @@ export interface SyncSchedule {
     weekday: number;
 }
 
-/** What the Sync Configuration screen keeps between sessions (browser storage, see SyncScopeService). */
+/** CHG-038: the installation's scope as the crawler API stores it (GET/PUT/DELETE /sync/scope). */
+export interface SyncScopeRecord {
+    /** False when no scope has been saved: every regulator is followed. */
+    set: boolean;
+    country: string | null;
+    regulators: string[];
+    keys: string[];
+    /** Scheduler jobs the scope leaves unscheduled. */
+    jobs_out_of_scope: string[];
+    set_by: string | null;
+    set_at: string | null;
+    note?: string;
+    cleared?: boolean;
+}
+
+export interface ScopeSetRequest {
+    country: string | null;
+    regulators: string[];
+}
+
+/** What the Sync Configuration screen keeps in the browser: the connection test and the schedule form, plus a copy of the scope as a fallback when the API's scope route is not reachable (see SyncScopeService). */
 export interface SyncScope {
     country: string | null;
     /** Regulator display names exactly as the catalogue lists them. */

@@ -51,7 +51,8 @@
         <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
             <div>
                 <h2 class="text-base font-semibold m-0">3. Scope</h2>
-                <p class="text-sm text-surface-500 mt-1 mb-0">One country per client. The sync only requests regulations for the ticked regulators.</p>
+                <p class="text-sm text-surface-500 mt-1 mb-0">One country per client. Sync now requests the ticked regulators only, and the crawler stops scheduling the others once the scope is saved (CHG-038).</p>
+                <p *ngIf="scopeOffline()" class="text-xs text-orange-600 mt-1 mb-0"><i class="pi pi-exclamation-triangle mr-1"></i>The crawler API's scope route is not reachable through the gateway yet: the scope shown is this browser's copy.</p>
             </div>
             <p-tag [value]="tickedCount() + ' regulator(s) · ' + fmtNumber(tickedRegulations()) + ' regulations'" severity="success" icon="pi pi-database" />
         </div>
@@ -137,7 +138,7 @@
                     <tr>
                         <td class="text-xs font-mono">{{ j.job }}</td>
                         <td><p-tag [value]="j.enabled ? 'on' : 'off'" [severity]="j.enabled ? 'success' : 'secondary'" styleClass="text-[10px]" /></td>
-                        <td class="text-xs">{{ scheduleText(j) }}<span *ngIf="j.source === 'app'" class="text-surface-400 ml-1" pTooltip="Set from this page">· set here</span></td>
+                        <td class="text-xs">{{ scheduleText(j) }}<span *ngIf="j.source === 'app'" class="text-surface-400 ml-1" pTooltip="Set from this page">· set here</span><span *ngIf="j.source === 'scope'" class="text-orange-600 ml-1" pTooltip="Its regulator is not in the saved scope, so the crawler does not schedule it">· out of scope</span></td>
                         <td class="text-xs">{{ fmtDateTime(j.next_run) }}</td>
                         <td class="text-xs">{{ j.last_run ? fmtDateTime(j.last_run.finished_at) + ' · ' + j.last_run.state : '—' }}</td>
                     </tr>
@@ -149,10 +150,15 @@
     <!-- save bar -->
     <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg bg-surface-50 dark:bg-surface-800 mb-6 text-sm">
         <span class="text-surface-500">
-            <ng-container *ngIf="savedAt()"
-                >Last saved {{ fmtDateTime(savedAt()) }} · scope: {{ country || '—' }}<span *ngIf="tickedCount()"> · {{ tickedCount() }} regulator(s)</span></ng-container
+            <ng-container *ngIf="scopeRecord()?.set; else browserSaved"
+                >Scope saved on the crawler {{ fmtDateTime(scopeRecord()?.set_at) }} by {{ scopeRecord()?.set_by || 'unknown' }} · {{ scopeRecord()?.country || '—' }} · {{ scopeRecord()?.regulators?.length }} regulator(s)<span *ngIf="scopeRecord()?.jobs_out_of_scope?.length"> · {{ scopeRecord()?.jobs_out_of_scope?.length }} job(s) out of scope</span></ng-container
             >
-            <ng-container *ngIf="!savedAt()">Not saved yet</ng-container>
+            <ng-template #browserSaved>
+                <ng-container *ngIf="savedAt()"
+                    >Last saved {{ fmtDateTime(savedAt()) }} · scope: {{ country || '—' }}<span *ngIf="tickedCount()"> · {{ tickedCount() }} regulator(s)</span></ng-container
+                >
+                <ng-container *ngIf="!savedAt()">Not saved yet</ng-container>
+            </ng-template>
             <span *ngIf="dirty() && canSync" class="text-orange-600 ml-2">unsaved changes</span>
             <span *ngIf="!canSync" class="text-surface-500 ml-2"><i class="pi pi-lock mr-1"></i>Read only: saving the scope and schedule, and Sync now, need the sync-edit permission.</span>
         </span>

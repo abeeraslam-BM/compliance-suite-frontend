@@ -2,47 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SUPPRESS_ERROR_TOAST } from '@/core/interceptors/globalinterceptor.interceptor';
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
-import {
-    ActiveVersionResponse,
-    AddRegulationBody,
-    AddRegulationResponse,
-    AlertsResponse,
-    BulkDecisionResult,
-    Category,
-    CategoryListResponse,
-    ChangeType,
-    Decision,
-    DecisionBody,
-    DecisionResult,
-    HealthResponse,
-    JobState,
-    MetricsResponse,
-    MonitorJobsResponse,
-    MonitorTriggerResponse,
-    PipelineStatusResponse,
-    RegulationDetail,
-    RegulationDetailResponse,
-    RegulationReview,
-    RegulationsByCategoryResponse,
-    RegulationsQuery,
-    RegulationsResponse,
-    RegulatorsResponse,
-    RegulatorStatusResponse,
-    Run,
-    RunChangesResponse,
-    RunsResponse,
-    SchedulerJobsResponse,
-    ScheduleSetRequest,
-    ScheduleSetResponse,
-    StalenessResponse,
-    TriggerResponse,
-    UpdateRegulationBody,
-    UpdateRegulationResponse,
-    UploadRegulationFields,
-    UploadRegulationResponse,
-    VersionsResponse,
-    VersionStatusResponse
-} from '../models/regulatory.model';
+import { ActiveVersionResponse, AddRegulationBody, AddRegulationResponse, AlertsResponse, BulkDecisionResult, Category, CategoryListResponse, ChangeType, Decision, DecisionBody, DecisionResult, HealthResponse, JobState, MetricsResponse, MonitorJobsResponse, MonitorTriggerResponse, PipelineStatusResponse, RegulationDetail, RegulationDetailResponse, RegulationReview, RegulationsByCategoryResponse, RegulationsQuery, RegulationsResponse, RegulatorStatusResponse, RegulatorsResponse, Run, RunChangesResponse, RunsResponse, ScheduleSetRequest, ScheduleSetResponse, SchedulerJobsResponse, ScopeSetRequest, StalenessResponse, SyncScopeRecord, TriggerResponse, UpdateRegulationBody, UpdateRegulationResponse, UploadRegulationFields, UploadRegulationResponse, VersionStatusResponse, VersionsResponse } from '../models/regulatory.model';
 
 /**
  * The UC-02 crawler API, proxied from /crawlerapi to the FastAPI service (proxy.conf.json in
@@ -267,6 +227,21 @@ export class CrawlerApiService {
     /** PUT /scheduler/jobs/{job} (CHG-034): set one job's schedule; the scheduler picks it up within ten seconds. */
     setSchedule(job: string, body: ScheduleSetRequest): Observable<ScheduleSetResponse> {
         return this.http.put<ScheduleSetResponse>(`${this.baseUrl}/scheduler/jobs/${encodeURIComponent(job)}`, body);
+    }
+
+    /** GET /sync/scope (CHG-038): which regulators this installation follows. No toast on failure: the page falls back to its browser copy and says so. */
+    syncScope(): Observable<SyncScopeRecord> {
+        return this.http.get<SyncScopeRecord>(`${this.baseUrl}/sync/scope`, { context: new HttpContext().set(SUPPRESS_ERROR_TOAST, true) });
+    }
+
+    /** PUT /sync/scope (CHG-038): set the installation's scope; the scheduler stops the other regulators' jobs within ten seconds. */
+    setSyncScope(body: ScopeSetRequest): Observable<SyncScopeRecord> {
+        return this.http.put<SyncScopeRecord>(`${this.baseUrl}/sync/scope`, body, { context: new HttpContext().set(SUPPRESS_ERROR_TOAST, true) });
+    }
+
+    /** DELETE /sync/scope (CHG-038): follow every regulator again. */
+    clearSyncScope(): Observable<SyncScopeRecord> {
+        return this.http.delete<SyncScopeRecord>(`${this.baseUrl}/sync/scope`);
     }
 
     /** GET /metrics: job history and the number of changes still pending review. */
