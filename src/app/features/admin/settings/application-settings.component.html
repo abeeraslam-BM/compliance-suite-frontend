@@ -16,7 +16,7 @@
         <div class="text-xs text-surface-500 mb-2"><i class="pi pi-server mr-1"></i>{{ a.service }}</div>
         <p class="text-sm text-surface-600 dark:text-surface-300 m-0 flex-1">{{ a.holds }}</p>
         <div *ngIf="a.route" class="mt-4">
-            <p-button [label]="a.routeLabel ?? ''" icon="pi pi-arrow-right" iconPos="right" severity="secondary" [outlined]="true" size="small" [routerLink]="a.route" />
+            <p-button [label]="a.routeLabel ?? ''" icon="pi pi-arrow-right" iconPos="right" size="small" [routerLink]="a.route" />
         </div>
     </div>
 </div>

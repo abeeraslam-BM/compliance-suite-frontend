@@ -17,6 +17,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { StatCardComponent } from '@/shared/components/stat-card/stat-card.component';
 import { AuthService } from '@/core/services/auth.service';
+import { PERMISSIONS } from '@/core/models/app-user.model';
 import { apiErrorText } from '@/features/regulatory-library/utils/display';
 import { AdminRole, AdminUser, IdentityAdminService, NewUserBody, UserPatchBody } from '../services/identity-admin.service';
 
@@ -89,6 +90,8 @@ export class UsersRolesComponent implements OnInit {
     readonly activeCount = computed(() => this.users().filter((u) => u.active).length);
     readonly lockedCount = computed(() => this.users().filter((u) => u.locked).length);
     readonly signedInUserId = computed(() => this.auth.session()?.userId ?? null);
+    /** The identity service asks for SUITE.USERS:EDIT on every write (POST/PATCH/PUT under /auth/admin/users); the buttons follow it. */
+    readonly canEdit = this.auth.hasPermission(PERMISSIONS.usersEdit);
 
     private readonly roleTitles = computed(() => new Map(this.roles().map((r) => [r.key, r.title])));
     private readonly roleGroups = computed(() => new Map(this.roles().map((r) => [r.key, groupPermissions(r.permissions)])));

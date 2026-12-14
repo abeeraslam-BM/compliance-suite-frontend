@@ -63,8 +63,18 @@
 - Wording caught up with the gateway and CHG-034: the Sync page's connection line names the gateway
   and says it adds the identity headers; Regulator Monitoring points to Sync Configuration under
   Regulatory Update Review; Application Settings says the schedule is saved on the crawler API
-  and names the suite gateway in place of a reverse proxy. Users and Roles: the search icon no
+  and names the suite gateway in place of a reverse proxy; its Regulatory Library badge is
+  Editable now that the schedule is saved on the API. Users and Roles: the search icon no
   longer sits on the placeholder text (the icon-field the other search boxes use).
+- Users and Roles: New user, Edit, Roles, Set password and Activate/Deactivate are shown only to
+  an account holding SUITE.USERS:EDIT, the code the identity service asks for on those routes.
+  Service Health: a schedule set from Sync Configuration (CHG-034) is marked as such.
+- The placeholder page component is removed; nothing has routed to it since the Overview and the
+  admin pages replaced the placeholders on 2026-12-03.
+- Green primaries on the admin pages too: the four Open buttons on Application Settings, and
+  Auto-refresh on Service Health (filled while on, outlined while off; the grey toggle is gone).
+- The date and number formatters live once, in `shared/utils/format.ts`; the regulatory library
+  and analysis display helpers re-export them, so every page keeps its imports and its output.
 - Overview's "Updates to review" and the Update Queue's counts read the `pending` block
   `GET /runs` carries since CHG-037: every run the listing matches, not the newest 100. An API
   copy without the block is summed page-wise as before.

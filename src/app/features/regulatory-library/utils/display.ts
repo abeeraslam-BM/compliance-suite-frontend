@@ -2,21 +2,8 @@ import { AlertLevel, ChangeType, Decision, JobRunState, RegulatorStatus } from '
 
 export type TagSeverity = 'success' | 'secondary' | 'info' | 'warn' | 'danger' | 'contrast';
 
-/** "24 Nov 2026, 16:00" or an em-dash placeholder when there is nothing to show. */
-export function fmtDateTime(value: string | null | undefined): string {
-    if (!value) return '—';
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return String(value);
-    return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-/** "24 Nov 2026". */
-export function fmtDate(value: string | null | undefined): string {
-    if (!value) return '—';
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return String(value);
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-}
+// Dates and numbers are formatted the same way in every module: the definitions live in shared/utils/format.
+export { fmtDate, fmtDateTime, fmtNumber } from '@/shared/utils/format';
 
 /** "4m 30s", "40s". */
 export function fmtDuration(seconds: number | null | undefined): string {
@@ -30,10 +17,6 @@ export function fmtDuration(seconds: number | null | undefined): string {
     return `${h}h ${m % 60}m`;
 }
 
-export function fmtNumber(n: number | null | undefined): string {
-    if (n == null) return '—';
-    return n.toLocaleString('en-GB');
-}
 
 /** "Central Bank of Egypt (CBE)" -> "CBE"; a name without a bracketed acronym comes back whole. */
 export function acronymOf(display: string | null | undefined): string {

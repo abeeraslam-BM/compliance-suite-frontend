@@ -6,7 +6,7 @@
             <p class="text-xs text-surface-500 mt-1 mb-0" *ngIf="lastRefresh()">Last checked {{ fmtDateTime(lastRefresh()) }}</p>
         </div>
         <div class="flex items-center gap-2">
-            <p-togglebutton [(ngModel)]="autoRefresh" (ngModelChange)="toggleAuto($event)" onLabel="Auto-refresh (30 s)" offLabel="Auto-refresh (30 s)" onIcon="pi pi-pause" offIcon="pi pi-play" size="small" />
+            <p-button label="Auto-refresh (30 s)" [icon]="autoRefresh ? 'pi pi-pause' : 'pi pi-play'" [outlined]="!autoRefresh" (onClick)="toggleAuto(!autoRefresh)" [pTooltip]="autoRefresh ? 'On: every 30 seconds. Click to stop' : 'Off. Click to check every 30 seconds'" />
             <p-button label="Refresh" icon="pi pi-refresh" severity="secondary" [outlined]="true" (onClick)="refresh()" [loading]="anyChecking()" />
         </div>
     </div>

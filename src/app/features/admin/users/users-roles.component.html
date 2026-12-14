@@ -5,7 +5,7 @@
             <p class="text-surface-500 text-sm mt-1 mb-0">Accounts and role bundles of the compliance suite, kept by the identity service.</p>
         </div>
         <div class="flex items-center gap-2">
-            <p-button label="New user" icon="pi pi-user-plus" (onClick)="openNew()" />
+            <p-button *ngIf="canEdit" label="New user" icon="pi pi-user-plus" (onClick)="openNew()" />
             <p-button icon="pi pi-refresh" [rounded]="true" [text]="true" severity="secondary" (onClick)="refresh()" [loading]="loadingUsers() || loadingRoles()" pTooltip="Reload users and roles" />
         </div>
     </div>
@@ -64,7 +64,7 @@
                             <th>Designation</th>
                             <th>Roles</th>
                             <th>Status</th>
-                            <th></th>
+                            <th *ngIf="canEdit"></th>
                         </tr>
                     </ng-template>
                     <ng-template pTemplate="body" let-u>
@@ -87,7 +87,7 @@
                                 <p-tag [value]="u.active ? 'Active' : 'Inactive'" [severity]="u.active ? 'success' : 'secondary'" styleClass="text-[10px]" />
                                 <p-tag *ngIf="u.locked" value="Locked" severity="warn" icon="pi pi-lock" styleClass="text-[10px] ml-1" />
                             </td>
-                            <td class="text-right whitespace-nowrap">
+                            <td class="text-right whitespace-nowrap" *ngIf="canEdit">
                                 <p-button icon="pi pi-pencil" [text]="true" size="small" severity="secondary" pTooltip="Edit" (onClick)="openEdit(u)" />
                                 <p-button icon="pi pi-id-card" [text]="true" size="small" severity="secondary" pTooltip="Roles" (onClick)="openRoles(u)" />
                                 <p-button icon="pi pi-key" [text]="true" size="small" severity="secondary" pTooltip="Set password" (onClick)="openPassword(u)" />

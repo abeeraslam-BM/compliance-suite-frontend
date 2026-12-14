@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { ToggleButtonModule } from 'primeng/togglebutton';
 import { TooltipModule } from 'primeng/tooltip';
 import { Subscription, timer } from 'rxjs';
 import { StatCardComponent } from '@/shared/components/stat-card/stat-card.component';
@@ -66,7 +65,7 @@ const AUTO_REFRESH_MS = 30_000;
 @Component({
     selector: 'app-service-health',
     standalone: true,
-    imports: [CommonModule, FormsModule, ButtonModule, TableModule, TagModule, ToggleButtonModule, TooltipModule, StatCardComponent],
+    imports: [CommonModule, FormsModule, ButtonModule, TableModule, TagModule, TooltipModule, StatCardComponent],
     templateUrl: './service-health.component.html'
 })
 export class ServiceHealthComponent implements OnInit, OnDestroy {
@@ -261,8 +260,9 @@ export class ServiceHealthComponent implements OnInit, OnDestroy {
 
     scheduleText(j: SchedulerJob): string {
         if (!j.schedule) return j.trigger ?? '—';
-        return Object.entries(j.schedule)
+        const text = Object.entries(j.schedule)
             .map(([k, v]) => `${k}=${v}`)
             .join(' ');
+        return j.source === 'app' ? `${text} (set from Sync Configuration)` : text;
     }
 }

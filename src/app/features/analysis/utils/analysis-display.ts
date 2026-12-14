@@ -53,21 +53,8 @@ export function progressPercent(job: Job): number {
     return Math.round(((p.step - 1 + within) / p.of) * 100);
 }
 
-/** "24 Nov 2026, 16:00", or an em-dash when there is nothing to show. */
-export function fmtDateTime(value: string | null | undefined): string {
-    if (!value) return '—';
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return String(value);
-    return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-/** "24 Nov 2026" for a date without a time, or an em-dash. */
-export function fmtDate(value: string | null | undefined): string {
-    if (!value) return '—';
-    const d = new Date(value);
-    if (isNaN(d.getTime())) return String(value);
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-}
+// Dates are formatted the same way in every module: the definitions live in shared/utils/format.
+export { fmtDate, fmtDateTime } from '@/shared/utils/format';
 
 /** The AI notice UC-15 puts on every result and export (api/export.py NOTICE); the register has no disclosure of its own. */
 export const AI_NOTICE = 'Produced by AI models. A person should review it before relying on it.';
