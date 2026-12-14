@@ -102,7 +102,23 @@
                         </div>
                         <div class="flex justify-between gap-2" *ngIf="c.review_status">
                             <dt class="text-surface-500">Record status</dt>
-                            <dd class="m-0">{{ c.review_status }}</dd>
+                            <dd class="m-0">{{ isHeld() ? 'Held by the guard' : c.review_status }}</dd>
+                        </div>
+                        <!-- CHG-008: why the row is held, from GET /regulations/{id}/review -->
+                        <div *ngIf="isHeld()" class="mt-2 p-3 rounded-lg border border-orange-200 bg-orange-50 dark:bg-orange-950 dark:border-orange-900 text-xs">
+                            <div class="font-medium text-orange-700 dark:text-orange-300 mb-1"><i class="pi pi-shield mr-1"></i>Held for a person's decision</div>
+                            <ng-container *ngIf="guard() as g">
+                                <ul class="m-0 pl-4">
+                                    <li *ngFor="let r of g.reasons">{{ guardReason(r) }}</li>
+                                </ul>
+                                <div *ngFor="let h of g.hits" class="mt-2 p-2 rounded bg-white dark:bg-surface-900 border border-orange-100 dark:border-orange-900">
+                                    <div><span class="text-surface-500">Found in the {{ h.source }}:</span> <span class="font-mono">{{ h.match }}</span></div>
+                                    <div class="text-surface-500 mt-1 break-words">{{ h.context }}</div>
+                                </div>
+                                <div class="text-surface-500 mt-2">Guard mode {{ g.mode }}<span *ngIf="g.at"> · {{ fmtDateTime(g.at) }}</span>. Accepting releases the record as it is; rejecting keeps it out of the library.</div>
+                            </ng-container>
+                            <div *ngIf="!guard() && !guardUnavailable()" class="text-surface-500"><i class="pi pi-spin pi-spinner mr-1"></i>Reading the reason</div>
+                            <div *ngIf="guardUnavailable()" class="text-surface-500">The reason is on the library API's review route, which the gateway does not expose yet.</div>
                         </div>
                         <div *ngIf="reason()">
                             <dt class="text-surface-500">Crawler note</dt>
@@ -126,7 +142,7 @@
 
                     <ng-container *ngIf="c.decision !== 'pending'">
                         <div class="flex items-center gap-2 text-sm">
-                            <i class="pi" [ngClass]="c.decision === 'accepted' ? 'pi-check-circle text-green-500' : 'pi-times-circle text-surface-400'"></i>
+                            <i class="pi" [ngClass]="c.decision === 'accepted' ? 'pi-check-circle text-green-500' : 'pi-times-circle text-red-500'"></i>
                             <span class="font-medium">{{ DECISION_LABEL[c.decision] }}</span>
                         </div>
                         <div class="text-xs text-surface-500 mt-1">by {{ c.reviewed_by || '—' }} on {{ fmtDateTime(c.reviewed_at) }}</div>

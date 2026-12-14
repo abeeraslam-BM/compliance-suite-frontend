@@ -13,7 +13,7 @@ import { MessageService } from 'primeng/api';
 import { forkJoin, of } from 'rxjs';
 import { CurrentUserService } from '@/core/services/current-user.service';
 import { DocumentViewerComponent } from '../../components/document-viewer/document-viewer.component';
-import { RegulationDetail, RegulationVersion, Run, RunChange } from '../../models/regulatory.model';
+import { GuardRecord, RegulationDetail, RegulationVersion, Run, RunChange } from '../../models/regulatory.model';
 import { CrawlerApiService } from '../../services/crawler-api.service';
 import { CHANGE_LABEL, DECISION_LABEL, changeSeverity, decisionSeverity, detailText, fmtDate, fmtDateTime } from '../../utils/display';
 import { DiffResult, diffLines } from '../../utils/text-diff';
@@ -69,6 +69,22 @@ export class ChangeReviewComponent implements OnInit {
 
     readonly reason = computed(() => detailText(this.change()?.detail, 'reason') ?? detailText(this.change()?.detail, 'summary'));
 
+    /** CHG-008: the guard's record when the row is held; `guardUnavailable` when the route could not be read (no gateway rule yet). */
+    readonly guard = signal<GuardRecord | null>(null);
+    readonly guardUnavailable = signal(false);
+    readonly isHeld = computed(() => this.change()?.review_status === 'quarantine');
+
+    /** What each of the guard's reason codes means to a reviewer. */
+    readonly GUARD_REASONS: Record<string, string> = {
+        instruction_phrase: 'The document contains text addressed to the analyst or the model',
+        marker_copy: 'The document contains a copy of the marker the crawler puts around sources',
+        hidden_text_share: 'A large share of the document is text hidden from a reader'
+    };
+
+    guardReason(code: string): string {
+        return this.GUARD_REASONS[code] ?? code;
+    }
+
     readonly CHANGE_LABEL = CHANGE_LABEL;
     readonly DECISION_LABEL = DECISION_LABEL;
     readonly changeSeverity = changeSeverity;
@@ -88,6 +104,8 @@ export class ChangeReviewComponent implements OnInit {
         this.loading.set(true);
         this.error.set(null);
         this.note = '';
+        this.guard.set(null);
+        this.guardUnavailable.set(false);
         forkJoin([this.api.run(this.runId()), this.api.runChanges(this.runId(), { limit: 500 })]).subscribe({
             next: ([run, changes]) => {
                 this.run.set(run);
@@ -103,6 +121,7 @@ export class ChangeReviewComponent implements OnInit {
                     this.loading.set(false);
                     return;
                 }
+                if (change.review_status === 'quarantine') this.loadGuard(change.regulation_id);
                 forkJoin([this.api.regulation(change.regulation_id), this.api.versions(change.regulation_id, true)]).subscribe({
                     next: ([reg, versions]) => {
                         this.regulation.set(reg);
@@ -119,6 +138,14 @@ export class ChangeReviewComponent implements OnInit {
                 this.error.set(err?.error?.detail ?? err?.message ?? 'The crawler API did not answer.');
                 this.loading.set(false);
             }
+        });
+    }
+
+    /** The hold reason, read only for a held row; the page says when the route cannot be reached. */
+    private loadGuard(regulationId: number): void {
+        this.api.review(regulationId).subscribe({
+            next: (r) => this.guard.set(r.guard),
+            error: () => this.guardUnavailable.set(true)
         });
     }
 

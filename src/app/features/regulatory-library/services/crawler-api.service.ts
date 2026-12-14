@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { SUPPRESS_ERROR_TOAST } from '@/core/interceptors/globalinterceptor.interceptor';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import {
     ActiveVersionResponse,
@@ -21,6 +22,7 @@ import {
     PipelineStatusResponse,
     RegulationDetail,
     RegulationDetailResponse,
+    RegulationReview,
     RegulationsByCategoryResponse,
     RegulationsQuery,
     RegulationsResponse,
@@ -158,6 +160,14 @@ export class CrawlerApiService {
         if (opts.publishedTo) params = params.set('published_to', opts.publishedTo);
         if (opts.sort) params = params.set('sort', opts.sort).set('order', opts.order ?? 'desc');
         return this.http.get<RegulationsResponse>(`${this.baseUrl}/regulations`, { params });
+    }
+
+    /**
+     * GET /regulations/{id}/review (CHG-008): why the injection guard held a row. Quiet on failure:
+     * the gateway has no rule for this route yet, and the review page says so instead of toasting.
+     */
+    review(id: number): Observable<RegulationReview> {
+        return this.http.get<RegulationReview>(`${this.baseUrl}/regulations/${id}/review`, { context: new HttpContext().set(SUPPRESS_ERROR_TOAST, true) });
     }
 
     /** GET /regulation/{id}: one record with its document and folder placement. */

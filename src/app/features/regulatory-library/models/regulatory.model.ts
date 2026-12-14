@@ -265,6 +265,32 @@ export interface RunChangesResponse {
     changes: RunChange[];
 }
 
+/** One detector hit the injection guard recorded (CHG-008): where, what matched, and the text around it. */
+export interface GuardHit {
+    source: string;
+    pattern: string;
+    match: string;
+    context: string;
+}
+
+/** The guard's record on a held row: why it was held, the hits, the mode it ran in and when. */
+export interface GuardRecord {
+    reasons: string[];
+    hits: GuardHit[];
+    hidden?: unknown;
+    sources_scanned?: unknown;
+    mode: string;
+    at: string | null;
+    released?: unknown;
+}
+
+/** GET /regulations/{id}/review: is the row held by the guard, its record, and the change whose decision releases it. */
+export interface RegulationReview {
+    held: boolean;
+    guard: GuardRecord | null;
+    pending_change: RunChange | null;
+}
+
 export interface DecisionBody {
     decision: 'accepted' | 'rejected';
     reviewed_by: string;

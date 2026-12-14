@@ -52,6 +52,11 @@
   per sync; Accept and Reject selected then decide per sync. A sync's changes are loaded page
   by page (500 at a time) instead of its first 500 only, so the search and the regulator,
   change-type and stage filters act on the whole sync. Rejected is red.
+- Change review: a row held by the injection guard (CHG-008) shows why, from
+  `GET /regulations/{id}/review`: the reasons in plain words, each hit with the text around it,
+  the guard mode and time. The route has no gateway rule yet; until it does the block says so
+  instead of toasting. The rejected icon is red. The update queue's last-sync strip shows a
+  failed run's error text.
 - Every write button is shown only to an account whose permission list holds the code the gateway
   asks for on that route, the way the analysis module already did: Add regulation (and its route),
   Edit and version status, Accept and Reject (single and selected), Run now, Sync now and Save

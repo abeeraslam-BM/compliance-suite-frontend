@@ -106,7 +106,9 @@ under Regulatory Update Review. Routes: `library/new` sits before `library/:id`.
   Since 2026-12-09 (every prefix through the gateway) the front end probes `/metrics` instead of
   `/health`, and the Overview and Update Queue sum pending counts from `GET /runs`.
 - `GET /regulations/{id}/review` (the injection-guard record, CHG-008) is not in the gateway's
-  route file, so the review page cannot show why a row is held. Ask the gateway owner to add it
+  route file. Since 2026-12-14 the review page reads it for a held row and shows the reasons,
+  the hits with their context, the guard mode and time; while the rule is missing the block says
+  the gateway does not expose the route yet, with no toast. Ask the gateway owner to add it
   under `UC2.LIBRARY:VIEW`.
 - `GET /regulations?regulator=` resolves a bare key only when the stored name carries it in
   brackets; `CBB` finds nothing while "Central Bank of Bahrain" finds 34,859 rows (eleven keys
