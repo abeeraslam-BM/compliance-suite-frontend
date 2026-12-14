@@ -47,7 +47,8 @@ export class LibraryTreeService {
         const cached = this.childrenCache.get(folder.id);
         if (cached) return of(cached);
         if (folder.kind !== 'folder' || folder.categoryId == null) return of([]);
-        const subfolders = this.api.childCategories(folder.categoryId).pipe(map((r) => r.data.map((c) => this.folderNode(c, folder.path))));
+        // CHG-032: a category the API flagged as childless is not asked for sub-folders (one call fewer per document)
+        const subfolders = folder.hasChildren === false ? of([] as LibraryNode[]) : this.api.childCategories(folder.categoryId).pipe(map((r) => r.data.map((c) => this.folderNode(c, folder.path))));
         const regulations = folder.count ? this.api.regulationsByCategory(folder.categoryId).pipe(map((r) => r.data.map((reg) => this.regulationNode(reg, folder.path)))) : of([] as LibraryNode[]);
         return forkJoin([subfolders, regulations]).pipe(
             map(([f, r]) => [...f, ...r]),
@@ -59,8 +60,10 @@ export class LibraryTreeService {
      * A folder's contents sorted into folders and documents. A type "F" child is a folder. A
      * type "R" child holds a document, but the crawler also stores a section's landing page on
      * the section category itself, so a type "R" child that has sub-folders counts as a folder
-     * (its own page is listed inside it). The first CLASSIFY_CAP type "R" children are checked
-     * with one children call each; the rest are taken as documents. Cached per folder.
+     * (its own page is listed inside it). Since CHG-032 the API says so itself (`has_children`,
+     * `kind`), and no child is probed; against an older API the first CLASSIFY_CAP type "R"
+     * children are checked with one children call each and the rest taken as documents.
+     * Cached per folder.
      */
     classify(folder: LibraryNode): Observable<FolderContents> {
         const cached = this.contentsCache.get(folder.id);
@@ -68,11 +71,15 @@ export class LibraryTreeService {
         return this.getChildren(folder).pipe(
             switchMap((children) => {
                 const holders = children.filter((c) => c.kind === 'folder' && c.leaf);
-                const probed = holders.slice(0, CLASSIFY_CAP);
+                // a child the API has flagged needs no probe: several records on one category is the only folder case left
+                const flagged = holders.filter((c) => c.hasChildren !== undefined);
+                const probed = holders.filter((c) => c.hasChildren === undefined).slice(0, CLASSIFY_CAP);
                 const probes$ = probed.length ? forkJoin(probed.map((n) => this.getChildren(n).pipe(catchError(() => of([] as LibraryNode[]))))) : of([] as LibraryNode[][]);
                 return probes$.pipe(
                     map((lists) => {
-                        const verdict = new Map<string, { isFolder: boolean; regulation: Regulation | null }>();
+                        // regulation: the record a probe read, null for a probed holder that is empty, undefined when nothing was read
+                        const verdict = new Map<string, { isFolder: boolean; regulation: Regulation | null | undefined }>();
+                        flagged.forEach((n) => verdict.set(n.id, { isFolder: (n.count ?? 0) > 1, regulation: undefined }));
                         probed.forEach((n, i) => {
                             const kids = lists[i];
                             const regs = kids.filter((k) => k.kind === 'regulation');
@@ -91,7 +98,7 @@ export class LibraryTreeService {
                                 if (v?.isFolder) contents.folders.push(c);
                                 else {
                                     contents.documents.push(c);
-                                    if (v) contents.regulations[c.id] = v.regulation;
+                                    if (v && v.regulation !== undefined) contents.regulations[c.id] = v.regulation;
                                 }
                             }
                         }
@@ -163,7 +170,9 @@ export class LibraryTreeService {
             title: c.title,
             categoryId: c.compliancecategory_id,
             type: c.type,
-            leaf: c.type === 'R',
+            // CHG-032's kind settles it when present: a page that is also a folder opens as a folder
+            leaf: c.kind ? c.kind === 'document' : c.type === 'R',
+            hasChildren: c.has_children,
             count: c.regulation_count,
             depth: parentPath.length,
             path: []

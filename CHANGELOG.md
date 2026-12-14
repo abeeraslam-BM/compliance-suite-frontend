@@ -73,6 +73,11 @@
   admin pages replaced the placeholders on 2026-12-03.
 - Green primaries on the admin pages too: the four Open buttons on Application Settings, and
   Auto-refresh on Service Health (filled while on, outlined while off; the grey toggle is gone).
+- Library Details and the library tree read CHG-032's `has_children` and `kind` on each category
+  instead of probing every document holder with its own children call, and do not ask a childless
+  holder for sub-folders when reading its record. A 27-document folder page went from about 60
+  crawler calls to 24, inside the gateway's burst of 30; a tree expansion of the same folder is two
+  calls. Against an API older than CHG-032 the probes still run.
 - Sync Configuration saves the scope on the crawler API (CHG-038, `PUT /sync/scope`) before the
   schedules, loads it from `GET /sync/scope` for everyone, and shows who saved it and when; a job
   the scope leaves out is marked "out of scope" in the schedule table. Until the gateway has the

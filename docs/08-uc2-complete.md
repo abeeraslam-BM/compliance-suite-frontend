@@ -108,6 +108,10 @@ under Regulatory Update Review. Routes: `library/new` sits before `library/:id`.
   `pending` block over every run since CHG-037; the page summed before). Since
   2026-12-14 the Sync page's Test connection probes `GET /regulations?limit=1`, which every
   library reader may call; it had still used `/health` and always reported no answer.
+- The gateway's limit of 60 calls a minute per sign-in (burst 30) stays. Since 2026-12-14 the
+  tree service uses CHG-032's `has_children` and `kind` instead of probing each holder, so a folder
+  page of 27 documents costs 24 calls (15 of them one record read per visible row) and a tree
+  expansion two. Reading a folder's records in one call would need a UC-2 route parameter.
 - `GET/PUT/DELETE /sync/scope` (CHG-038, 2026-12-14): the installation's scope. The Sync page
   reads and writes it; until the gateway lists the routes (GET under UC2.LIBRARY:VIEW, PUT and
   DELETE under UC2.SYNC:EDIT) the page falls back to its browser copy and says so.

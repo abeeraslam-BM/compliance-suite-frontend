@@ -72,6 +72,11 @@ export interface Category {
     type: string | null;
     has_regulations: boolean;
     regulation_count: number;
+    /** CHG-032: whether the category has child categories, and how many. Absent from an API copy older than it. */
+    has_children?: boolean;
+    child_count?: number;
+    /** CHG-032: 'folder' (type F), 'document' (type R with no children), 'both' (a page that is also a folder). */
+    kind?: 'folder' | 'document' | 'both';
     children?: Category[];
 }
 
@@ -515,6 +520,8 @@ export interface LibraryNode {
     type?: string | null;
     /** True for a document-holder category (type "R"): listed as a regulation, never as a folder. */
     leaf?: boolean;
+    /** CHG-032: the category has child categories (undefined when the API did not say). */
+    hasChildren?: boolean;
     /** Regulations directly attached to this folder (not the subtree). */
     count?: number;
     /** 0 = country, 1 = regulator, 2+ = the regulator's own categories. */
