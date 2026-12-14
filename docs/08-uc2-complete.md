@@ -103,8 +103,10 @@ under Regulatory Update Review. Routes: `library/new` sits before `library/:id`.
   resolves both.
 - The crawler API's own `/health` and `/update-status/*` are not exposed by the suite gateway;
   `/metrics` and `/scheduler/jobs` are admin-only there. See `handoff/gateway-integration-plan.md`.
-  Since 2026-12-09 (every prefix through the gateway) the front end probes `/metrics` instead of
-  `/health`, and the Overview and Update Queue sum pending counts from `GET /runs`.
+  Since 2026-12-09 (every prefix through the gateway) Service Health probes `/metrics` instead of
+  `/health`, and the Overview and Update Queue sum pending counts from `GET /runs`. Since
+  2026-12-14 the Sync page's Test connection probes `GET /regulations?limit=1`, which every
+  library reader may call; it had still used `/health` and always reported no answer.
 - `GET /regulations/{id}/review` (the injection-guard record, CHG-008) is not in the gateway's
   route file. Since 2026-12-14 the review page reads it for a held row and shows the reasons,
   the hits with their context, the guard mode and time; while the rule is missing the block says

@@ -127,12 +127,17 @@ export class SyncConfigComponent implements OnInit, OnDestroy {
 
     // ── 1. connection ───────────────────────────────────────────────────
 
+    /**
+     * The probe is one smallest library read, not the API's health route: the gateway keeps
+     * `/health` on the internal network, and a regulation coming back proves the gateway, the API
+     * and its database in one call with a code every library reader holds.
+     */
     testConnection(): void {
         this.testing.set(true);
-        this.api.health().subscribe({
-            next: (h) => {
-                const ok = h.success && h.status === 'healthy';
-                const message = ok ? 'API reachable, database connected' : `API reachable, database ${h.database}${h.error ? ': ' + h.error : ''}`;
+        this.api.regulations({ limit: 1 }).subscribe({
+            next: (r) => {
+                const ok = r.success !== false;
+                const message = ok ? `API reachable, database connected (${fmtNumber(r.pagination.total)} regulations stored)` : 'API reachable, but the library did not answer';
                 this.scopeStore.recordTest(ok, message);
                 this.connection.set({ ok, message, at: new Date().toISOString() });
                 this.testing.set(false);
