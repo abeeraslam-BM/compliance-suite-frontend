@@ -1,4 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { EMPTY, Observable, forkJoin, of } from 'rxjs';
+import { expand, map, reduce } from 'rxjs/operators';
 import { AuthService } from '@/core/services/auth.service';
 import { PERMISSIONS } from '@/core/models/app-user.model';
 import { CommonModule } from '@angular/common';
@@ -42,6 +44,15 @@ interface FolderGroup {
  * an amendment restores the previous stored version. Stages are the API's own decisions:
  * pending (awaiting review), accepted, rejected.
  */
+/** One page of a sync's changes (the API's maximum) and the most the queue loads for one view. */
+const PAGE = 500;
+const MAX_CHANGES = 5000;
+/** The newest syncs with changes awaiting review that "All syncs" loads together, one call per sync. */
+const MAX_SYNCS_TOGETHER = 10;
+
+/** The "All syncs" entry of the sync selector: every sync that still has changes awaiting review. */
+export const ALL_SYNCS: Run = { run_id: 0, job: 'all', regulators: [], state: 'finished', started_at: null, finished_at: null, seconds: null, error: null, alert_level: 'none', alerts: [] };
+
 @Component({
     selector: 'app-update-queue',
     standalone: true,
@@ -92,6 +103,12 @@ export class UpdateQueueComponent implements OnInit {
     readonly deciding = signal(false);
 
     readonly latestRun = computed(() => this.runs()[0] ?? null);
+
+    /** The selector's entries: "All syncs" first, then every sync newest first. */
+    readonly runOptions = computed(() => [ALL_SYNCS, ...this.runs()]);
+    readonly isAllSyncs = computed(() => this.selectedRun()?.run_id === 0);
+    /** The syncs "All syncs" shows: those with changes awaiting review, newest first, at most MAX_SYNCS_TOGETHER. */
+    readonly pendingRuns = computed(() => this.runs().filter((r) => this.changePending(r) > 0).slice(0, MAX_SYNCS_TOGETHER));
 
     readonly regulatorOptions = computed(() => {
         const names = new Set<string>();
@@ -181,9 +198,11 @@ export class UpdateQueueComponent implements OnInit {
                 this.pendingTotals.set(pendingByType(r.runs));
                 this.loadingRuns.set(false);
                 const current = this.selectedRun();
-                const keep = current ? r.runs.find((x) => x.run_id === current.run_id) : null;
+                const keep = current ? (current.run_id === 0 ? ALL_SYNCS : r.runs.find((x) => x.run_id === current.run_id)) : null;
+                // first visit: everything awaiting review across syncs; nothing pending: the newest sync that found something
+                const anyPending = r.runs.some((x) => this.changePending(x) > 0);
                 const firstWithChanges = r.runs.find((x) => this.changeTotal(x) > 0) ?? r.runs[0] ?? null;
-                this.selectRun(keep ?? firstWithChanges);
+                this.selectRun(keep ?? (anyPending ? ALL_SYNCS : firstWithChanges));
             },
             error: (err) => {
                 this.error.set(err?.error?.detail ?? err?.message ?? 'The crawler API did not answer.');
@@ -198,16 +217,32 @@ export class UpdateQueueComponent implements OnInit {
         this.changes.set([]);
         if (!run) return;
         this.loadingChanges.set(true);
-        this.api.runChanges(run.run_id, { limit: 500 }).subscribe({
-            next: (r) => {
-                this.changes.set(r.changes);
+        const runs = run.run_id === 0 ? this.pendingRuns() : [run];
+        const loads = runs.map((r) => this.loadAllChanges(r));
+        (loads.length ? forkJoin(loads) : of([] as RunChange[][])).subscribe({
+            next: (parts) => {
+                this.changes.set(parts.flat());
                 this.loadingChanges.set(false);
             },
             error: () => this.loadingChanges.set(false)
         });
     }
 
+    /** Every change of one sync, page after page, so the filters see the whole sync and not its first 500 rows. */
+    private loadAllChanges(run: Run): Observable<RunChange[]> {
+        const page = (offset: number) => this.api.runChanges(run.run_id, { limit: PAGE, offset });
+        return page(0).pipe(
+            expand((r) => (r.changes.length === PAGE && r.offset + PAGE < Math.min(r.total, MAX_CHANGES) ? page(r.offset + PAGE) : EMPTY)),
+            map((r) => r.changes.map((c) => ({ ...c, run_id: run.run_id, run_finished_at: run.finished_at ?? run.started_at }))),
+            reduce((all, part) => all.concat(part), [] as RunChange[])
+        );
+    }
+
     runLabel(run: Run): string {
+        if (run.run_id === 0) {
+            const n = this.pendingRuns().length;
+            return n ? `All syncs with changes awaiting review · ${n} sync${n === 1 ? '' : 's'}` : 'All syncs with changes awaiting review · none';
+        }
         const regs = run.regulators.length ? run.regulators.join(', ') : run.job;
         return `${fmtDateTime(run.finished_at ?? run.started_at)} · ${regs} · ${this.changeTotal(run)} change${this.changeTotal(run) === 1 ? '' : 's'}`;
     }
@@ -219,6 +254,7 @@ export class UpdateQueueComponent implements OnInit {
     }
 
     changePending(run: Run): number {
+        if (run.run_id === 0) return this.runs().reduce((n, r) => n + this.changePending(r), 0);
         const c = run.changes;
         if (!c) return 0;
         return (c.new?.pending ?? 0) + (c.modified?.pending ?? 0) + (c.deleted?.pending ?? 0);
@@ -229,9 +265,9 @@ export class UpdateQueueComponent implements OnInit {
     }
 
     review(change: RunChange): void {
-        const run = this.selectedRun();
-        if (!run) return;
-        this.router.navigate(['/regulatory/updates', run.run_id, 'changes', change.change_id]);
+        const runId = change.run_id ?? this.selectedRun()?.run_id;
+        if (!runId) return;
+        this.router.navigate(['/regulatory/updates', runId, 'changes', change.change_id]);
     }
 
     openBulk(decision: 'accepted' | 'rejected'): void {
@@ -244,19 +280,28 @@ export class UpdateQueueComponent implements OnInit {
     }
 
     confirmBulk(): void {
-        const run = this.selectedRun();
         const decision = this.bulkDialog();
-        const ids = this.pendingSelected().map((c) => c.change_id);
-        if (!run || !decision || !ids.length) return;
+        const selected = this.pendingSelected();
+        if (!decision || !selected.length) return;
+        // the decision route is per sync: the ticked rows are grouped by the sync they came from
+        const bySync = new Map<number, number[]>();
+        for (const c of selected) {
+            const runId = c.run_id ?? this.selectedRun()?.run_id ?? 0;
+            if (runId) bySync.set(runId, [...(bySync.get(runId) ?? []), c.change_id]);
+        }
+        if (!bySync.size) return;
         this.deciding.set(true);
-        this.api.decideMany(run.run_id, ids, { decision, reviewed_by: this.reviewerName(), note: this.bulkNote || null }).subscribe({
-            next: (res) => {
+        const body = { decision, reviewed_by: this.reviewerName(), note: this.bulkNote || null };
+        forkJoin([...bySync].map(([runId, ids]) => this.api.decideMany(runId, ids, body))).subscribe({
+            next: (results) => {
+                const decided = results.reduce((n, r) => n + r.decided, 0);
+                const failed = results.flatMap((r) => r.failed);
                 this.deciding.set(false);
                 this.bulkDialog.set(null);
                 this.toast.add({
-                    severity: res.failed.length ? 'warn' : 'success',
-                    summary: `${res.decided} change${res.decided === 1 ? '' : 's'} ${decision}`,
-                    detail: res.failed.length ? `${res.failed.length} could not be decided: ${res.failed[0].error}` : undefined
+                    severity: failed.length ? 'warn' : 'success',
+                    summary: `${decided} change${decided === 1 ? '' : 's'} ${decision}`,
+                    detail: failed.length ? `${failed.length} could not be decided: ${failed[0].error}` : undefined
                 });
                 this.refresh();
             },

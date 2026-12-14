@@ -236,6 +236,9 @@ export interface RunsResponse {
 
 export interface RunChange {
     change_id: number;
+    /** Set by the queue when changes of several syncs are shown together: the sync the change belongs to. */
+    run_id?: number;
+    run_finished_at?: string | null;
     type: ChangeType;
     regulation_id: number | null;
     version_id: number | null;

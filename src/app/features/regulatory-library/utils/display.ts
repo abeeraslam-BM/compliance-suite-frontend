@@ -51,7 +51,7 @@ export function changeSeverity(type: ChangeType): TagSeverity {
 export const DECISION_LABEL: Record<Decision, string> = { pending: 'Awaiting review', accepted: 'Accepted', rejected: 'Rejected' };
 
 export function decisionSeverity(decision: Decision): TagSeverity {
-    return decision === 'pending' ? 'warn' : decision === 'accepted' ? 'success' : 'secondary';
+    return decision === 'pending' ? 'warn' : decision === 'accepted' ? 'success' : 'danger';
 }
 
 export function runStateSeverity(state: string): TagSeverity {

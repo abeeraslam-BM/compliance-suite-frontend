@@ -47,6 +47,11 @@
   Typing re-queries after a short pause; a header click re-queries. Needs the library API
   change CHG-036 (branch `feature/chg-036-regulations-list-query`); an older API ignores the parameters and
   the page then shows the unfiltered page.
+- Regulatory Update Queue: the sync selector has an "All syncs" entry (the default when anything
+  awaits review) that shows the changes of every sync with pending work, newest ten, one call
+  per sync; Accept and Reject selected then decide per sync. A sync's changes are loaded page
+  by page (500 at a time) instead of its first 500 only, so the search and the regulator,
+  change-type and stage filters act on the whole sync. Rejected is red.
 - Every write button is shown only to an account whose permission list holds the code the gateway
   asks for on that route, the way the analysis module already did: Add regulation (and its route),
   Edit and version status, Accept and Reject (single and selected), Run now, Sync now and Save
