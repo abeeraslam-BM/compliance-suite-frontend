@@ -227,11 +227,22 @@ export interface Run {
     changes?: Record<ChangeType, RunChangeCounts> | null;
 }
 
+/** Changes still awaiting a decision over every run the listing's filters match, whatever the page (CHG-037). */
+export interface PendingTotals {
+    new: number;
+    modified: number;
+    deleted: number;
+    /** How many of those runs hold at least one. */
+    runs: number;
+}
+
 export interface RunsResponse {
     total: number;
     limit: number;
     offset: number;
     runs: Run[];
+    /** Absent from an API copy older than CHG-037; then the page's runs are summed instead. */
+    pending?: PendingTotals;
 }
 
 export interface RunChange {

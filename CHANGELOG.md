@@ -63,6 +63,9 @@
 - Wording caught up with the gateway and CHG-034: the Sync page's connection line names the gateway
   and says it adds the identity headers; Regulator Monitoring points to Sync Configuration under
   Regulatory Update Review; Application Settings says the schedule is saved on the crawler API.
+- Overview's "Updates to review" and the Update Queue's counts read the `pending` block
+  `GET /runs` carries since CHG-037: every run the listing matches, not the newest 100. An API
+  copy without the block is summed page-wise as before.
 - Every write button is shown only to an account whose permission list holds the code the gateway
   asks for on that route, the way the analysis module already did: Add regulation (and its route),
   Edit and version status, Accept and Reject (single and selected), Run now, Sync now and Save

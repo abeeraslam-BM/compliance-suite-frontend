@@ -195,7 +195,7 @@ export class UpdateQueueComponent implements OnInit {
         this.api.runs({ limit: 100 }).subscribe({
             next: (r) => {
                 this.runs.set(r.runs);
-                this.pendingTotals.set(pendingByType(r.runs));
+                this.pendingTotals.set(pendingByType(r));
                 this.loadingRuns.set(false);
                 const current = this.selectedRun();
                 const keep = current ? (current.run_id === 0 ? ALL_SYNCS : r.runs.find((x) => x.run_id === current.run_id)) : null;

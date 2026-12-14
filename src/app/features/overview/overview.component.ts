@@ -209,9 +209,10 @@ export class OverviewComponent implements OnInit {
     }
 
     /**
-     * One `GET /runs` serves two cards: the newest six runs are the activity timeline, and the
-     * pending counts every run carries are summed for "updates to review" (the same figures as the
-     * crawler's `GET /metrics`, which the suite gateway allows only with SUITE.HEALTH:VIEW).
+     * One `GET /runs` serves two cards: the newest six runs are the activity timeline, and its
+     * `pending` block (every run, not only the page; CHG-037) is "updates to review", the same
+     * figures as the crawler's `GET /metrics`, which the suite gateway allows only with
+     * SUITE.HEALTH:VIEW.
      */
     private loadRuns(): void {
         this.loadingRuns.set(true);
@@ -222,7 +223,7 @@ export class OverviewComponent implements OnInit {
             next: (r) => {
                 const runs = r.runs ?? [];
                 this.runs.set(runs.slice(0, 6));
-                const p = pendingByType(runs);
+                const p = pendingByType(r);
                 this.pendingTotal.set(p.new + p.modified + p.deleted);
                 this.loadingRuns.set(false);
                 this.loadingMetrics.set(false);
