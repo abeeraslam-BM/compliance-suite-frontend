@@ -57,8 +57,8 @@ export class ApplicationSettingsComponent {
         },
         {
             title: 'Services and connections',
-            service: 'reverse proxy',
-            holds: 'The identity service, the crawler API and the policy API are reached through the proxy at /auth, /crawlerapi and /policyapi. Their addresses are set per deployment in the proxy configuration, not in the browser.',
+            service: 'suite gateway',
+            holds: 'The identity service, the crawler API, the analysis API and the policy API are reached through the suite gateway at /auth, /crawlerapi, /uc15api and /policyapi. The gateway checks the sign-in and the permission on every call; the services\' addresses are set in its configuration, not in the browser.',
             state: 'none',
             stateLabel: 'Set per deployment',
             route: '/admin/health',

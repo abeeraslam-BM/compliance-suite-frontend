@@ -62,7 +62,9 @@
   its database with a code every library reader holds, and reports the stored total.
 - Wording caught up with the gateway and CHG-034: the Sync page's connection line names the gateway
   and says it adds the identity headers; Regulator Monitoring points to Sync Configuration under
-  Regulatory Update Review; Application Settings says the schedule is saved on the crawler API.
+  Regulatory Update Review; Application Settings says the schedule is saved on the crawler API
+  and names the suite gateway in place of a reverse proxy. Users and Roles: the search icon no
+  longer sits on the placeholder text (the icon-field the other search boxes use).
 - Overview's "Updates to review" and the Update Queue's counts read the `pending` block
   `GET /runs` carries since CHG-037: every run the listing matches, not the newest 100. An API
   copy without the block is summed page-wise as before.

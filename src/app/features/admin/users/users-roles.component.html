@@ -35,10 +35,10 @@
             <!-- users -->
             <p-tabpanel value="users">
                 <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-                    <span class="relative inline-block w-full sm:w-80">
-                        <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400"></i>
-                        <input pInputText type="text" [formControl]="searchCtrl" placeholder="Search id, name, email or department" class="w-full pl-9" />
-                    </span>
+                    <p-iconfield styleClass="w-full sm:w-80">
+                        <p-inputicon styleClass="pi pi-search" />
+                        <input pInputText type="text" [formControl]="searchCtrl" placeholder="Search id, name, email or department" class="w-full" />
+                    </p-iconfield>
                     <span class="text-xs text-surface-500">{{ filteredUsers().length }} of {{ users().length }} shown</span>
                 </div>
 

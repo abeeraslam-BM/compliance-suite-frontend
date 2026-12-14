@@ -7,6 +7,8 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { IconFieldModule } from 'primeng/iconfield';
+import { InputIconModule } from 'primeng/inputicon';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TabsModule } from 'primeng/tabs';
@@ -54,7 +56,7 @@ function groupPermissions(codes: string[]): PermissionGroup[] {
 @Component({
     selector: 'app-users-roles',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ButtonModule, TableModule, TagModule, DialogModule, InputTextModule, MultiSelectModule, ToggleSwitchModule, TabsModule, TooltipModule, ConfirmDialogModule, StatCardComponent],
+    imports: [CommonModule, ReactiveFormsModule, ButtonModule, TableModule, TagModule, DialogModule, InputTextModule, IconFieldModule, InputIconModule, MultiSelectModule, ToggleSwitchModule, TabsModule, TooltipModule, ConfirmDialogModule, StatCardComponent],
     providers: [ConfirmationService],
     templateUrl: './users-roles.component.html'
 })
