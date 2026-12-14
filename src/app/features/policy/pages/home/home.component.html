@@ -129,22 +129,6 @@
                         </div>
                     }
                 </section>
-
-                @if (missing.length) {
-                    <section class="p-4 rounded-lg border border-surface-200 dark:border-surface-700">
-                        <h2 class="text-base font-semibold mt-0 mb-1">Missing documents</h2>
-                        <div class="text-xs text-surface-500 mb-3">Mentioned in your policies, not uploaded.</div>
-                        @for (m of missing; track m.title) {
-                            <div class="flex items-start justify-between gap-2 mb-3">
-                                <div class="min-w-0">
-                                    <div class="text-sm font-medium">{{ m.title }}</div>
-                                    <div class="text-xs text-surface-500 truncate">Referred to by {{ m.referred_by.join(', ') }}</div>
-                                </div>
-                                <p-button label="Upload" icon="pi pi-upload" size="small" [text]="true" (onClick)="uploadMissing(m)" />
-                            </div>
-                        }
-                    </section>
-                }
             </aside>
         </div>
     }
