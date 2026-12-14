@@ -18,10 +18,10 @@
                 <p class="text-sm text-surface-500 mt-1 mb-2">Set per deployment in the server configuration (proxy or nginx), not editable here.</p>
                 <div class="text-sm flex flex-wrap gap-x-6 gap-y-1">
                     <span
-                        >Endpoint: <code class="text-xs bg-surface-100 dark:bg-surface-800 px-1 rounded">{{ endpoint }}</code> (proxied to the crawler API)</span
+                        >Endpoint: <code class="text-xs bg-surface-100 dark:bg-surface-800 px-1 rounded">{{ endpoint }}</code> (the suite gateway checks the sign-in, then forwards to the crawler API)</span
                     >
                     <span>Language: EN</span>
-                    <span>API key: none (identity headers sent per request)</span>
+                    <span>Sign-in: gateway cookies; the gateway adds the identity headers, the browser sends no key</span>
                 </div>
             </div>
             <div class="flex items-center gap-2">

@@ -40,7 +40,7 @@ export class ApplicationSettingsComponent {
         {
             title: 'Regulatory Library',
             service: 'crawler API',
-            holds: 'Which regulators a sync covers and when it runs. The crawler API has no settings route, so the Sync Configuration screen keeps the choice in the browser and the crawler follows its own schedule file.',
+            holds: 'Which regulators a sync covers and when it runs. The schedule is saved on the crawler API (since CHG-034); the chosen country and regulators stay in the browser, as the API has no settings route for them.',
             state: 'preference',
             stateLabel: 'Browser preference',
             route: '/regulatory/sync',

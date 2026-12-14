@@ -35,7 +35,7 @@ function latestFinished(row: AnalysisListRow): AnalysisRow | null {
     return [row, ...(row.versions ?? [])].find((a) => a.state === 'done' && a.result === 'available') ?? null;
 }
 
-/** Home page: counts and recent syncs from the regulatory library, requirements to review from compliance analysis, and the policy module as a placeholder until it is connected. */
+/** Home page: counts and recent syncs from the regulatory library, requirements to review from compliance analysis, and open findings from the policy module for people who may see it. */
 @Component({
     selector: 'app-overview',
     standalone: true,
